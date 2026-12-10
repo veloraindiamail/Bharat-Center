@@ -1,0 +1,6 @@
+{
+  "name": "Bharat Center",
+  "description": "Independent India-wide online service-assistance platform for PAN Card, Voter ID, Passport, PF/EPFO, and GST documentation support with transparent pricing and live order tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
