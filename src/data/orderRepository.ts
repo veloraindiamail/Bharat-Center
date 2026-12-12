@@ -1,0 +1,395 @@
+import type {SubServiceOption} from './mockCatalogue';
+import {MOCK_SERVICE_CATEGORIES} from './mockCatalogue';
+import {
+  MOCK_PARENT_ORDERS,
+  type MockChildServiceOrder,
+  type MockParentOrder,
+  type OrderStatus,
+  type SubmittedFormField,
+  type UploadedOrderDocument,
+} from './mockPreviewData';
+
+export const ORDERS_STORAGE_KEY = 'bharat_center_orders_v1';
+const PENDING_DRAFT_STORAGE_KEY = 'bharat_center_pending_draft_v1';
+
+export interface PendingApplicationDraft {
+  service: SubServiceOption;
+  categorySlug: string;
+  pageTitle: string;
+  applicantMobile: string;
+  formDetails: SubmittedFormField[];
+  uploadedDocuments: UploadedOrderDocument[];
+  createdAtIso: string;
+}
+
+export interface CreatePaidOrderInput {
+  draft?: PendingApplicationDraft | null;
+  basketServices: SubServiceOption[];
+  applicantMobile: string;
+  paymentModeLabel: string;
+  paymentProviderShort: string;
+  userId?: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerState?: string;
+  customerDistrict?: string;
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '12 KB';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function formatOrderTimestamp(date: Date = new Date()): string {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = date.toLocaleString('en-US', {month: 'short'});
+  const year = date.getFullYear();
+  const time = date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${day} ${month} ${year}, ${time}`;
+}
+
+export function formatShortTimelineTimestamp(date: Date = new Date()): string {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = date.toLocaleString('en-US', {month: 'short'});
+  const time = date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${day} ${month}, ${time}`;
+}
+
+export function loadOrders(): MockParentOrder[] {
+  if (typeof window === 'undefined') return MOCK_PARENT_ORDERS;
+  try {
+    const raw = window.localStorage.getItem(ORDERS_STORAGE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(MOCK_PARENT_ORDERS));
+      return MOCK_PARENT_ORDERS;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed as MockParentOrder[];
+    }
+    return MOCK_PARENT_ORDERS;
+  } catch {
+    return MOCK_PARENT_ORDERS;
+  }
+}
+
+export function saveOrders(orders: MockParentOrder[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+  } catch {
+    // Fallback if localStorage quota is tight: strip inline image data URLs while keeping all order metadata
+    try {
+      const stripped: MockParentOrder[] = orders.map((parent) => ({
+        ...parent,
+        children: parent.children.map((child) => ({
+          ...child,
+          uploadedDocuments: child.uploadedDocuments?.map((doc) => ({
+            ...doc,
+            previewDataUrl: undefined,
+          })),
+        })),
+      }));
+      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(stripped));
+    } catch {
+      // Ignore storage failure in restricted browsing modes
+    }
+  }
+}
+
+export function loadPendingDraft(): PendingApplicationDraft | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as PendingApplicationDraft;
+  } catch {
+    return null;
+  }
+}
+
+export function savePendingDraft(draft: PendingApplicationDraft | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!draft) {
+      window.sessionStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(PENDING_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch {
+    if (draft) {
+      try {
+        const lightweight: PendingApplicationDraft = {
+          ...draft,
+          uploadedDocuments: draft.uploadedDocuments.map((d) => ({
+            ...d,
+            previewDataUrl: undefined,
+          })),
+        };
+        window.sessionStorage.setItem(PENDING_DRAFT_STORAGE_KEY, JSON.stringify(lightweight));
+      } catch {
+        // Ignore sessionStorage error
+      }
+    }
+  }
+}
+
+function getCategoryCodeForSlug(categorySlug: string): string {
+  const found = MOCK_SERVICE_CATEGORIES.find((cat) => cat.slug === categorySlug);
+  if (found) return found.code;
+  switch (categorySlug) {
+    case 'pan-card':
+      return 'PAN';
+    case 'voter-id':
+      return 'VOT';
+    case 'passport':
+      return 'PASS';
+    case 'pf-epfo':
+      return 'PF';
+    case 'gst':
+      return 'GST';
+    default:
+      return 'SRV';
+  }
+}
+
+function extractNumericSuffix(id: string): number {
+  const match = id.match(/(\d+)$/);
+  return match ? parseInt(match[1], 10) : 1000;
+}
+
+export function generateNextOrderSequence(existingOrders: MockParentOrder[]): number {
+  let maxNum = 1002;
+  for (const parent of existingOrders) {
+    maxNum = Math.max(maxNum, extractNumericSuffix(parent.id));
+    for (const child of parent.children) {
+      maxNum = Math.max(maxNum, extractNumericSuffix(child.id));
+    }
+  }
+  return maxNum + 1;
+}
+
+export function buildParentOrderFromCheckout(
+  existingOrders: MockParentOrder[],
+  input: CreatePaidOrderInput
+): MockParentOrder {
+  const now = new Date();
+  const nextSeq = generateNextOrderSequence(existingOrders);
+  const parentId = `ORD-${nextSeq}`;
+  const createdAt = formatOrderTimestamp(now);
+  const timelineStamp = formatShortTimelineTimestamp(now);
+  const txnDigits = String(Math.floor(100000 + Math.random() * 900000));
+  const providerPrefix = input.paymentProviderShort
+    .replace(/[^A-Za-z]/g, '')
+    .slice(0, 3)
+    .toUpperCase() || 'UPI';
+
+  const servicesToCreate: SubServiceOption[] =
+    input.draft ? [input.draft.service] : input.basketServices;
+
+  const cleanMobile = input.applicantMobile.trim() || '+91 98XXXXXX10';
+
+  const children: MockChildServiceOrder[] = servicesToCreate.map((srv, idx) => {
+    const code = getCategoryCodeForSlug(srv.categorySlug);
+    const childSeq = nextSeq + idx;
+    const childId = `${code}-${childSeq}`;
+    const isDraftService = input.draft?.service.id === srv.id;
+
+    const uploadedDocs: UploadedOrderDocument[] = isDraftService
+      ? input.draft?.uploadedDocuments ?? []
+      : [];
+
+    const formDetails: SubmittedFormField[] = isDraftService
+      ? input.draft?.formDetails ?? []
+      : [{label: 'Applicant Mobile', value: cleanMobile}];
+
+    const linkedDocLabels =
+      uploadedDocs.length > 0
+        ? uploadedDocs.map((d) => d.fileName)
+        : ['Submitted_Application_Record.pdf'];
+
+    const serviceTitle =
+      isDraftService && input.draft?.pageTitle
+        ? {
+            en: input.draft.pageTitle.replace(/\s+Apply$/i, ''),
+            hi: srv.title.hi,
+          }
+        : srv.title;
+
+    return {
+      id: childId,
+      parentOrderId: parentId,
+      categoryCode: code,
+      categorySlug: srv.categorySlug,
+      serviceSlug: srv.slug,
+      serviceTitle,
+      feeSnapshotInr: srv.placeholderAssistanceFeeInr,
+      status: 'Pending',
+      tracker: {
+        documentsUploaded: true,
+        detailsCompleted: true,
+        paymentCompleted: true,
+        teamProcessing: false,
+        finalOutputReady: false,
+      },
+      etaText: {
+        en: 'Payment verified · Queued for Bharat Center team review',
+        hi: 'भुगतान सत्यापित · भारत सेंटर टीम समीक्षा हेतु कतार में',
+      },
+      linkedDocLabels,
+      applicantMobile: cleanMobile,
+      submittedFormDetails: formDetails,
+      uploadedDocuments: uploadedDocs,
+      adminHandler: 'unassigned',
+      adminInternalNote: `New paid order received via ${input.paymentModeLabel}. Mobile: ${cleanMobile}. Ready for processing.`,
+      timeline: [
+        {
+          id: `ev-${childId}-1`,
+          timestamp: timelineStamp,
+          title: {
+            en: `Payment verified (${input.paymentModeLabel})`,
+            hi: `भुगतान सत्यापित (${input.paymentModeLabel})`,
+          },
+          detail: {
+            en: `Order ${childId} created under ${parentId}. Documents & details received and queued for review.`,
+            hi: `ऑर्डर ${childId} (${parentId} के तहत) दर्ज हो गया है। दस्तावेज़ व विवरण प्राप्त हुए और समीक्षा हेतु कतार में हैं।`,
+          },
+          actor: 'system',
+        },
+      ],
+    };
+  });
+
+  const totalSnapshotInr = children.reduce((sum, c) => sum + c.feeSnapshotInr, 0);
+
+  return {
+    id: parentId,
+    userId: input.userId,
+    createdAt,
+    customerName: input.customerName?.trim() || 'Aarav Sharma',
+    customerEmail: input.customerEmail?.trim() || undefined,
+    applicantMobile: cleanMobile,
+    customerState: input.customerState?.trim() || 'Uttar Pradesh',
+    customerDistrict: input.customerDistrict?.trim() || 'Lucknow',
+    totalSnapshotInr,
+    paymentProvider: input.paymentModeLabel,
+    paymentStatus: 'Verified Paid',
+    paymentReference: `${providerPrefix}-TXN-${txnDigits}`,
+    receiptRef: `RCPT-${nextSeq}`,
+    children,
+  };
+}
+
+export function applyChildStatusTransition(
+  orders: MockParentOrder[],
+  parentOrderId: string,
+  childOrderId: string,
+  nextStatus: OrderStatus
+): MockParentOrder[] {
+  const now = new Date();
+  const timelineStamp = formatShortTimelineTimestamp(now);
+  const completedDate = `${String(now.getDate()).padStart(2, '0')} ${now.toLocaleString('en-US', {month: 'short'})} ${now.getFullYear()}`;
+
+  return orders.map((parent) => {
+    if (parent.id !== parentOrderId) return parent;
+    return {
+      ...parent,
+      children: parent.children.map((child) => {
+        if (child.id !== childOrderId) return child;
+        if (child.status === nextStatus) return child;
+
+        let nextTracker = {...child.tracker};
+        let nextEta = child.etaText;
+        let nextOutput = child.finalOutputName;
+        let eventTitle = {
+          en: `Status updated to ${nextStatus}`,
+          hi: `स्थिति अपडेट: ${nextStatus}`,
+        };
+        let eventDetail = {
+          en: `Bharat Center team updated this service order status to ${nextStatus}.`,
+          hi: `भारत सेंटर टीम ने इस सेवा की स्थिति ${nextStatus} कर दी है।`,
+        };
+
+        if (nextStatus === 'Pending') {
+          nextTracker = {
+            ...nextTracker,
+            teamProcessing: false,
+            finalOutputReady: false,
+          };
+          nextEta = {
+            en: 'Payment verified · Queued for Bharat Center team review',
+            hi: 'भुगतान सत्यापित · भारत सेंटर टीम समीक्षा हेतु कतार में',
+          };
+        } else if (nextStatus === 'Processing') {
+          nextTracker = {
+            ...nextTracker,
+            teamProcessing: true,
+            finalOutputReady: false,
+          };
+          nextEta = {
+            en: 'In progress with Bharat Center specialist team',
+            hi: 'भारत सेंटर विशेषज्ञ टीम द्वारा प्रोसेसिंग जारी है',
+          };
+          eventTitle = {
+            en: 'Processing started by Bharat Center team',
+            hi: 'भारत सेंटर टीम द्वारा प्रोसेसिंग शुरू',
+          };
+          eventDetail = {
+            en: 'Your uploaded documents and application details are actively being processed.',
+            hi: 'आपके अपलोड किए गए दस्तावेज़ और विवरण प्रोसेस किए जा रहे हैं।',
+          };
+        } else if (nextStatus === 'Completed') {
+          nextTracker = {
+            documentsUploaded: true,
+            detailsCompleted: true,
+            paymentCompleted: true,
+            teamProcessing: true,
+            finalOutputReady: true,
+          };
+          nextEta = {
+            en: `Completed on ${completedDate}`,
+            hi: `${completedDate} को पूर्ण`,
+          };
+          nextOutput = child.finalOutputName ?? `${child.id}-Acknowledgement-Receipt.pdf`;
+          eventTitle = {
+            en: 'Service completed — Final output ready',
+            hi: 'सेवा पूर्ण — अंतिम आउटपुट तैयार है',
+          };
+          eventDetail = {
+            en: 'Your application work is complete. Your acknowledgement / deliverable is ready for download.',
+            hi: 'आपका आवेदन कार्य पूरा हो गया है। आपका दस्तावेज़ डाउनलोड के लिए तैयार है।',
+          };
+        }
+
+        return {
+          ...child,
+          status: nextStatus,
+          tracker: nextTracker,
+          etaText: nextEta,
+          finalOutputName: nextOutput,
+          adminHandler: nextStatus === 'Pending' ? child.adminHandler : 'owner',
+          timeline: [
+            ...child.timeline,
+            {
+              id: `ev-${child.id}-${Date.now()}`,
+              timestamp: timelineStamp,
+              title: eventTitle,
+              detail: eventDetail,
+              actor: 'team',
+            },
+          ],
+        };
+      }),
+    };
+  });
+}

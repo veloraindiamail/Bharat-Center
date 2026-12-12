@@ -46,7 +46,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['**/assets/aistudio/**'],
           // Never cache private documents, API responses, or sensitive authenticated screens.
           navigateFallbackDenylist: [/^\/api\//, /^\/documents/, /^\/orders/, /^\/admin/, /^\/profile/, /^\/settings/],
           runtimeCaching: [

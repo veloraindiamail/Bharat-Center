@@ -1,5 +1,5 @@
-import React, {useMemo, useState} from 'react';
-import {Link} from 'react-router-dom';
+import React, {useEffect, useMemo, useState} from 'react';
+import {Link, useSearchParams} from 'react-router-dom';
 import {Search, X} from 'lucide-react';
 import {MOCK_SERVICE_CATEGORIES, type CategorySlug} from '../data/mockCatalogue';
 import {useLocalization} from '../i18n/LocalizationContext';
@@ -25,15 +25,23 @@ interface ServicePillGridProps {
  * Designed to stay effortless and thumb-friendly from 5 MVP categories up to 100+ future services.
  */
 export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false}) => {
-  const {pick, locale} = useLocalization();
-  const [query, setQuery] = useState('');
+  const {t, pick} = useLocalization();
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
+  const [query, setQuery] = useState(urlQuery);
   const [activeGroup, setActiveGroup] = useState<ServiceGroupFilter>('all');
 
+  useEffect(() => {
+    if (urlQuery) {
+      setQuery(urlQuery);
+    }
+  }, [urlQuery]);
+
   const filterPills: Array<{id: ServiceGroupFilter; label: string}> = [
-    {id: 'all', label: locale === 'hi' ? 'सभी' : 'All'},
-    {id: 'identity', label: locale === 'hi' ? 'पहचान (Identity)' : 'Identity'},
-    {id: 'finance', label: locale === 'hi' ? 'वित्त व टैक्स' : 'Finance & Tax'},
-    {id: 'travel', label: locale === 'hi' ? 'यात्रा (Travel)' : 'Travel'},
+    {id: 'all', label: t.services.filterAll},
+    {id: 'identity', label: t.services.filterIdentity},
+    {id: 'finance', label: t.services.filterFinance},
+    {id: 'travel', label: t.services.filterTravel},
   ];
 
   const filteredCategories = useMemo(() => {
@@ -56,11 +64,6 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
     });
   }, [query, activeGroup]);
 
-  const searchPlaceholder =
-    locale === 'hi'
-      ? 'PAN, Voter ID, Passport, PF, GST खोजें...'
-      : 'Search PAN, Voter ID, Passport, GST...';
-
   return (
     <div className={compact ? 'space-y-3.5' : 'space-y-4'}>
       {/* Sleek Compact Search Bar + Horizontal Scrollable Category Filter Pills */}
@@ -75,7 +78,7 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchPlaceholder}
+            placeholder={t.services.searchPlaceholder}
             aria-label="Search supported services"
             className="h-10 w-full rounded-full border border-slate-200 bg-white pl-9.5 pr-9 text-xs sm:text-sm text-[#0F172A] placeholder:text-slate-400 shadow-xs focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-500/15 transition-all"
           />
@@ -120,11 +123,7 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
       {/* Compact Google Pay–Style Pill Service Buttons (2-col mobile, 3/4-col desktop) */}
       {filteredCategories.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-center space-y-2.5">
-          <p className="text-xs sm:text-sm text-slate-600">
-            {locale === 'hi'
-              ? 'कोई मिलती-जुलती सेवा नहीं मिली।'
-              : 'No matching services found in the launch catalogue.'}
-          </p>
+          <p className="text-xs sm:text-sm text-slate-600">{t.services.noMatches}</p>
           <button
             type="button"
             onClick={() => {
@@ -133,7 +132,7 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
             }}
             className="inline-flex items-center rounded-full bg-[#0F172A] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#2563EB] transition-colors"
           >
-            {locale === 'hi' ? 'फ़िल्टर साफ़ करें' : 'Reset filter'}
+            {t.services.resetFilter}
           </button>
         </div>
       ) : (
@@ -150,8 +149,7 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
                   {pick(cat.title)}
                 </p>
                 <p className="mt-0.5 text-[11px] leading-tight text-slate-500 tabular-nums truncate">
-                  {cat.subServices.length}{' '}
-                  {locale === 'hi' ? 'विकल्प' : 'options'}
+                  {cat.subServices.length} {t.services.optionsLabel}
                 </p>
               </div>
             </Link>

@@ -1,39 +1,242 @@
-import React, {useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {Link, useNavigate} from 'react-router-dom';
 import {AnimatePresence, motion} from 'motion/react';
 import {
   ArrowRight,
+  Check,
   ChevronDown,
-  CreditCard,
-  FileCheck2,
-  FolderLock,
   Headphones,
-  Layers,
+  Home,
   Search,
   ShieldCheck,
+  Zap,
 } from 'lucide-react';
+import {MOCK_SERVICE_CATEGORIES, type CategorySlug} from '../data/mockCatalogue';
 import {MOCK_FAQS, MOCK_PARENT_ORDERS} from '../data/mockPreviewData';
 import {useLocalization} from '../i18n/LocalizationContext';
-import {FiveStepHorizontalTracker} from '../components/FiveStepHorizontalTracker';
-import {StatusLabel} from '../components/StatusLabel';
-import {ServicePillGrid} from '../components/ServicePillGrid';
+import {BrandMark} from '../components/BrandMark';
+import {ServiceCategoryIcon} from '../components/ServiceCategoryIcon';
+
+interface SearchResultItem {
+  id: string;
+  categorySlug: CategorySlug;
+  categoryTitle: string;
+  title: string;
+  description: string;
+  to: string;
+}
+
+/**
+ * Clean royal-blue service icons tailored to match the crisp vector aesthetic
+ * of the Bharat Center home screen. Every tile routes to an active Bharat Center page.
+ */
+const ServiceTileVector: React.FC<{id: CategorySlug | 'all-services'}> = ({id}) => {
+  switch (id) {
+    case 'pan-card':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" className="h-11 w-11" aria-hidden="true">
+          <rect x="6" y="11" width="36" height="26" rx="4.5" fill="#1D63D8" />
+          <text
+            x="11"
+            y="24"
+            fill="#FFFFFF"
+            fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+            fontWeight="800"
+            fontSize="8.5"
+          >
+            PAN
+          </text>
+          <rect x="29" y="17.5" width="8.5" height="2" rx="1" fill="#BFDBFE" />
+          <rect x="29" y="21.5" width="8.5" height="2" rx="1" fill="#BFDBFE" />
+          <rect x="29" y="25.5" width="6.5" height="2" rx="1" fill="#BFDBFE" />
+          <rect x="11" y="28.5" width="12" height="2.4" rx="1.2" fill="#93C5FD" />
+        </svg>
+      );
+
+    case 'voter-id':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" className="h-11 w-11" aria-hidden="true">
+          <rect x="12" y="10" width="24" height="30" rx="4" fill="#1D63D8" />
+          <rect x="19" y="6.5" width="10" height="5" rx="2.5" fill="#0D2554" />
+          <circle cx="24" cy="21.5" r="4.5" fill="#FFFFFF" />
+          <path
+            d="M16.5 32.5C17.4 28.9 20.4 27 24 27C27.6 27 30.6 28.9 31.5 32.5"
+            stroke="#FFFFFF"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case 'gst':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" className="h-11 w-11" aria-hidden="true">
+          <rect x="11" y="9" width="24" height="30" rx="4" fill="#1D63D8" />
+          <text
+            x="23"
+            y="21.5"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+            fontWeight="800"
+            fontSize="8.5"
+          >
+            GST
+          </text>
+          <rect x="16" y="25.5" width="11" height="2.2" rx="1.1" fill="#BFDBFE" />
+          <rect x="16" y="30" width="8.5" height="2.2" rx="1.1" fill="#BFDBFE" />
+          <circle cx="34" cy="34" r="7.5" fill="#16A34A" stroke="#FFFFFF" strokeWidth="2" />
+          <path
+            d="M30.8 34L33 36.2L37.4 31.8"
+            stroke="#FFFFFF"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'passport':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" className="h-11 w-11" aria-hidden="true">
+          <circle cx="24" cy="24" r="14" fill="#1D63D8" />
+          <ellipse cx="24" cy="24" rx="6.5" ry="13.2" stroke="#FFFFFF" strokeWidth="2" />
+          <path d="M10.8 24H37.2" stroke="#FFFFFF" strokeWidth="2" />
+          <path d="M13 17.5H35" stroke="#BFDBFE" strokeWidth="1.8" />
+          <path d="M13 30.5H35" stroke="#BFDBFE" strokeWidth="1.8" />
+          <circle cx="24" cy="10" r="1.5" fill="#1D63D8" />
+        </svg>
+      );
+
+    case 'pf-epfo':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" className="h-11 w-11" aria-hidden="true">
+          <path
+            d="M24 8L37 13.2V24.5C37 32.5 31.4 38.4 24 41C16.6 38.4 11 32.5 11 24.5V13.2L24 8Z"
+            fill="#1D63D8"
+          />
+          <text
+            x="24"
+            y="28"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+            fontWeight="800"
+            fontSize="12"
+          >
+            PF
+          </text>
+          <circle cx="35.5" cy="14" r="4" fill="#F5931E" stroke="#FFFFFF" strokeWidth="1.5" />
+        </svg>
+      );
+
+    case 'all-services':
+      return (
+        <svg viewBox="0 0 48 48" fill="none" className="h-11 w-11" aria-hidden="true">
+          <rect x="10" y="9" width="24" height="30" rx="4" fill="#1D63D8" />
+          <rect x="15" y="16" width="13" height="2.4" rx="1.2" fill="#FFFFFF" />
+          <rect x="15" y="21.5" width="10" height="2.4" rx="1.2" fill="#BFDBFE" />
+          <rect x="15" y="27" width="8" height="2.4" rx="1.2" fill="#BFDBFE" />
+          <path
+            d="M27.5 32.5L36.5 23.5L39.5 26.5L30.5 35.5L26.5 36.5L27.5 32.5Z"
+            fill="#FFFFFF"
+            stroke="#0D2554"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+  }
+};
 
 export const HomePage: React.FC = () => {
-  const {t, pick} = useLocalization();
+  const {pick} = useLocalization();
   const navigate = useNavigate();
-  const [trackInput, setTrackInput] = useState('ORD-1001');
-  const [openFaqId, setOpenFaqId] = useState<string | null>(MOCK_FAQS[0].id);
 
-  const sampleChild = MOCK_PARENT_ORDERS[0].children[1]; // VOT-1001 External Processing example
+  // Search state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
 
-  const handleQuickTrack = (e: React.FormEvent) => {
+  // Track Application state
+  const [trackInput, setTrackInput] = useState('');
+  const [trackFeedback, setTrackFeedback] = useState<string | null>(null);
+
+  // FAQ accordion state
+  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+
+  // Build searchable index across all 5 active categories & 18 active sub-services
+  const searchMatches = useMemo<SearchResultItem[]>(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+
+    const results: SearchResultItem[] = [];
+    for (const cat of MOCK_SERVICE_CATEGORIES) {
+      const catTitle = pick(cat.title);
+      const catMatch =
+        cat.title.en.toLowerCase().includes(q) ||
+        cat.title.hi.toLowerCase().includes(q) ||
+        cat.slug.toLowerCase().includes(q) ||
+        cat.code.toLowerCase().includes(q);
+
+      for (const sub of cat.subServices) {
+        if (!sub.active) continue;
+        const subMatch =
+          catMatch ||
+          sub.title.en.toLowerCase().includes(q) ||
+          sub.title.hi.toLowerCase().includes(q) ||
+          sub.shortDescription.en.toLowerCase().includes(q) ||
+          sub.shortDescription.hi.toLowerCase().includes(q) ||
+          sub.slug.toLowerCase().includes(q);
+
+        if (subMatch) {
+          results.push({
+            id: sub.id,
+            categorySlug: cat.slug,
+            categoryTitle: catTitle,
+            title: pick(sub.title),
+            description: pick(sub.shortDescription),
+            to: `/services/${cat.slug}/${sub.slug}`,
+          });
+        }
+      }
+    }
+    return results.slice(0, 6);
+  }, [searchQuery, pick]);
+
+  const handleHeroSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    setSearchFocused(false);
+    if (!trimmed) {
+      navigate('/services');
+      return;
+    }
+    if (searchMatches.length === 1) {
+      navigate(searchMatches[0].to);
+      return;
+    }
+    navigate(`/services?q=${encodeURIComponent(trimmed)}`);
+  };
+
+  const handleTrackSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = trackInput.trim().toUpperCase();
+    if (!cleaned) {
+      setTrackFeedback('Please enter an Order ID or Service ID (e.g., ORD-1001 or PAN-1001).');
+      return;
+    }
+
     const matchedParent = MOCK_PARENT_ORDERS.find(
-      (o) => o.id === cleaned || o.children.some((c) => c.id === cleaned)
+      (order) =>
+        order.id.toUpperCase() === cleaned ||
+        order.children.some((child) => child.id.toUpperCase() === cleaned)
     );
+
     if (matchedParent) {
-      const matchedChild = matchedParent.children.find((c) => c.id === cleaned);
+      setTrackFeedback(null);
+      const matchedChild = matchedParent.children.find(
+        (child) => child.id.toUpperCase() === cleaned
+      );
       if (matchedChild) {
         navigate(`/orders/${matchedParent.id}/service/${matchedChild.id}`);
       } else {
@@ -41,164 +244,173 @@ export const HomePage: React.FC = () => {
       }
       return;
     }
-    navigate('/orders');
+
+    setTrackFeedback(
+      `No order found for "${cleaned}". Please check your Order ID or view your orders list.`
+    );
   };
 
-  const howSteps = [
-    {title: t.home.step1Title, desc: t.home.step1Desc},
-    {title: t.home.step2Title, desc: t.home.step2Desc},
-    {title: t.home.step3Title, desc: t.home.step3Desc},
-    {title: t.home.step4Title, desc: t.home.step4Desc},
-    {title: t.home.step5Title, desc: t.home.step5Desc},
+  // All 5 real active Bharat Center categories + All Services link (zero invented/dead tiles)
+  const popularServiceTiles: {
+    id: CategorySlug | 'all-services';
+    label: string;
+    to: string;
+  }[] = [
+    {id: 'pan-card', label: 'PAN Card', to: '/services/pan-card'},
+    {id: 'voter-id', label: 'Voter ID', to: '/services/voter-id'},
+    {id: 'gst', label: 'GST', to: '/services/gst'},
+    {id: 'passport', label: 'Passport', to: '/services/passport'},
+    {id: 'pf-epfo', label: 'PF / EPFO', to: '/services/pf-epfo'},
+    {id: 'all-services', label: 'All Services', to: '/services'},
   ];
 
-  const trustPillars = [
+  const processSteps = [
+    {num: '1', label: 'Choose\nYour Service'},
+    {num: '2', label: 'Upload\nDocuments'},
+    {num: '3', label: 'Make\nPayment'},
+    {num: '4', label: 'Get Your\nResult'},
+  ];
+
+  const whyChooseCards = [
     {
-      icon: CreditCard,
-      accent: 'bg-blue-50 text-[#2563EB] ring-blue-100',
-      title: t.home.trust1Title,
-      desc: t.home.trust1Desc,
+      title: 'Convenience',
+      subtitle: 'Apply from home',
+      icon: Home,
+      iconClass: 'text-[#1D63D8]',
+      fillIcon: false,
     },
     {
-      icon: FolderLock,
-      accent: 'bg-indigo-50 text-indigo-700 ring-indigo-100',
-      title: t.home.trust2Title,
-      desc: t.home.trust2Desc,
+      title: 'Transparency',
+      subtitle: 'Know the charges',
+      icon: ShieldCheck,
+      iconClass: 'text-[#16A34A]',
+      fillIcon: false,
     },
     {
-      icon: Layers,
-      accent: 'bg-amber-50 text-[#D97706] ring-amber-100',
-      title: t.home.trust3Title,
-      desc: t.home.trust3Desc,
+      title: 'Tracking',
+      subtitle: 'Check status easily',
+      icon: Zap,
+      iconClass: 'text-[#1D63D8]',
+      fillIcon: true,
     },
     {
+      title: 'Support',
+      subtitle: 'Get help easily',
       icon: Headphones,
-      accent: 'bg-emerald-50 text-emerald-700 ring-emerald-100',
-      title: t.home.trust4Title,
-      desc: t.home.trust4Desc,
+      iconClass: 'text-[#1D63D8]',
+      fillIcon: false,
     },
   ];
 
   return (
-    <div>
-      {/* Hero Section on Soft Slate Radial-Glow Canvas */}
-      <section className="relative overflow-x-clip border-b border-slate-200/80">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:py-12 sm:px-6 lg:py-20">
-          <div className="grid items-center gap-8 lg:gap-10 lg:grid-cols-12">
-            {/* Left Copy & CTAs */}
-            <div className="min-w-0 lg:col-span-7 space-y-5 sm:space-y-6">
-              <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#2563EB]">
-                <span>{t.home.eyebrow}</span>
-              </p>
+    <div className="bg-[#F5F8FD] text-[#0D2554]">
+      {/* HERO BANNER WITH SKY-BLUE GRADIENT, TRICOLOUR WAVE & TILTED SMARTPHONE */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#F2F7FF] via-[#DCEBFF] to-[#BBD8FF]">
+        {/* Soft pale-blue Indian heritage dome silhouette in backdrop (strictly architectural) */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 320 220"
+          fill="none"
+          className="pointer-events-none absolute right-[12%] sm:right-[18%] lg:right-[22%] top-4 h-44 sm:h-64 lg:h-72 w-auto opacity-35 text-[#7CAEEB]"
+        >
+          <path
+            d="M40 220V132H60V108L72 92L84 108V132H112V94C112 64 134 40 160 28C186 40 208 64 208 94V132H236V108L248 92L260 108V132H280V220H40Z"
+            fill="currentColor"
+          />
+          <path
+            d="M142 220V154C142 142 150 134 160 134C170 134 178 142 178 154V220H142Z"
+            fill="#DCEBFF"
+          />
+          <path
+            d="M84 220V168C84 160 90 154 98 154C106 154 112 160 112 168V220H84Z"
+            fill="#DCEBFF"
+          />
+          <path
+            d="M208 220V168C208 160 214 154 222 154C230 154 236 160 236 168V220H208Z"
+            fill="#DCEBFF"
+          />
+        </svg>
 
-              <h1 className="max-w-full break-words text-[1.75rem] leading-[1.2] font-bold tracking-[-0.03em] text-[#0F172A] sm:text-4xl lg:text-[3rem] lg:leading-[1.12] [text-wrap:balance]">
-                {t.home.heroTitle}
+        {/* Sweeping Indian Tricolour Ribbon Curve */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 700 280"
+          fill="none"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute -right-10 sm:right-0 bottom-4 sm:bottom-6 h-44 sm:h-64 lg:h-72 w-[66%] sm:w-[58%] lg:w-[52%]"
+        >
+          <path
+            d="M10 245C155 155 365 85 700 18L700 84C390 142 185 198 30 264Z"
+            fill="#F5931E"
+          />
+          <path
+            d="M26 262C182 194 388 138 700 80L700 138C398 188 200 228 45 272Z"
+            fill="#FFFFFF"
+          />
+          <path
+            d="M42 272C198 224 396 184 700 134L700 202C410 234 218 258 62 280Z"
+            fill="#16A34A"
+          />
+        </svg>
+
+        {/* Gentle bottom mist blending hero into page canvas */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#F5F8FD] to-transparent"
+        />
+
+        <div className="relative mx-auto max-w-6xl px-4 pt-7 pb-12 sm:px-6 sm:pt-12 sm:pb-16 lg:py-16">
+          <div className="grid grid-cols-[1.18fr_0.82fr] lg:grid-cols-12 items-center gap-3 sm:gap-8">
+            {/* Left Copy & Deep Navy Pill CTA */}
+            <div className="min-w-0 lg:col-span-7 space-y-3 sm:space-y-5 z-10">
+              <h1 className="text-[28px] leading-[1.12] font-extrabold tracking-tight text-[#0D2554] sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
+                <span className="block">Your Essential</span>
+                <span className="block">Services</span>
+                <span className="block text-[#F5931E]">Made Simple.</span>
               </h1>
 
-              <p className="max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-lg">
-                {t.home.heroSubtitle}
+              <p className="max-w-md text-[13px] leading-snug font-medium text-[#1E3A5F] sm:text-lg sm:leading-relaxed">
+                Apply for digital services from the comfort of your home.
               </p>
 
-              {/* Primary + Secondary CTA */}
-              <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              <div className="pt-1 sm:pt-2">
                 <Link
                   to="/services"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-6 py-3 text-sm font-semibold text-white shadow-md shadow-blue-700/25 hover:shadow-lg hover:shadow-blue-600/30 hover:brightness-110 transition-all whitespace-nowrap"
+                  className="inline-flex min-h-[44px] sm:min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#0D2554] px-5 sm:px-7 py-2.5 text-xs sm:text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(13,37,84,0.45)] hover:bg-[#163675] transition-all whitespace-nowrap"
                 >
-                  <span>{t.home.primaryCta}</span>
+                  <span>Explore Services</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                <Link
-                  to="/orders"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-[#0F172A] shadow-xs hover:border-blue-400 hover:text-[#2563EB] hover:bg-blue-50/40 transition-all whitespace-nowrap"
-                >
-                  <span>{t.home.secondaryCta}</span>
-                </Link>
               </div>
-
-              {/* Quick Track Input */}
-              <form
-                onSubmit={handleQuickTrack}
-                className="max-w-md pt-2"
-                aria-label={t.home.quickTrackLabel}
-              >
-                <label
-                  htmlFor="quick-track-id"
-                  className="block text-xs font-medium text-slate-600 mb-1.5"
-                >
-                  {t.home.quickTrackLabel}
-                </label>
-                <div className="flex gap-2 rounded-xl bg-white p-1.5 border border-slate-200 shadow-sm focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-blue-500/15 transition-all">
-                  <div className="relative flex-1">
-                    <Search
-                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="quick-track-id"
-                      type="text"
-                      value={trackInput}
-                      onChange={(e) => setTrackInput(e.target.value)}
-                      placeholder={t.home.quickTrackPlaceholder}
-                      className="h-10 w-full rounded-lg bg-transparent pl-9 pr-3 font-mono text-sm text-[#0F172A] placeholder:font-sans placeholder:text-slate-400 focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="h-10 rounded-lg bg-[#0F172A] px-4 text-xs font-semibold text-white hover:bg-[#2563EB] transition-colors whitespace-nowrap"
-                  >
-                    {t.home.quickTrackButton}
-                  </button>
-                </div>
-              </form>
-
-              <p className="text-xs text-slate-500 flex items-start gap-2 pt-1">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#F59E0B] mt-0.5" aria-hidden="true" />
-                <span>{t.brand.privateDisclosureShort}</span>
-              </p>
             </div>
 
-            {/* Right Visual Anchor: Elevated Fintech Order Preview Card */}
-            <div className="min-w-0 lg:col-span-5">
-              <div className="fintech-card relative overflow-hidden rounded-2xl p-4 sm:p-6">
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#0F172A] via-[#2563EB] to-[#F59E0B]"
-                />
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                  <div>
-                    <p className="text-xs font-medium text-slate-500">
-                      Sample Combined Order Preview · PhonePe Verified
-                    </p>
-                    <p className="mt-0.5 font-mono text-base font-bold text-[#0F172A] tabular-nums">
-                      ORD-1001 → {sampleChild.id}
-                    </p>
-                  </div>
-                  <StatusLabel status={sampleChild.status} />
-                </div>
-
-                <div className="py-5">
-                  <p className="text-sm font-semibold text-[#0F172A]">
-                    {pick(sampleChild.serviceTitle)}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">{pick(sampleChild.etaText)}</p>
-                  <div className="mt-4">
-                    <FiveStepHorizontalTracker
-                      tracker={sampleChild.tracker}
-                      status={sampleChild.status}
-                      compact
+            {/* Right Visual: Tilted Smartphone Confirmation Card */}
+            <div className="relative flex justify-center lg:justify-end lg:col-span-5 z-10">
+              <div className="relative w-[132px] sm:w-[196px] lg:w-[224px] rotate-[5deg] transition-transform duration-300 hover:rotate-[2deg]">
+                {/* Phone outer bezel */}
+                <div className="rounded-[24px] sm:rounded-[32px] bg-gradient-to-b from-[#0F2F6B] to-[#081A3D] p-[6px] sm:p-[9px] shadow-[10px_22px_36px_-12px_rgba(13,37,84,0.42)] ring-1 ring-white/25">
+                  {/* Inner crisp white phone screen */}
+                  <div className="relative flex flex-col items-center justify-center rounded-[19px] sm:rounded-[24px] bg-gradient-to-b from-white via-[#F9FBFF] to-[#EEF5FF] px-3 py-5 sm:px-5 sm:py-8 text-center">
+                    {/* Subtle speaker bar */}
+                    <span
+                      aria-hidden="true"
+                      className="mb-3 sm:mb-5 block h-1 w-9 sm:w-12 rounded-full bg-[#CBD5E1]"
                     />
-                  </div>
-                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs">
-                  <span className="text-slate-500">3 independent child orders in 1 checkout</span>
-                  <Link
-                    to="/orders/ORD-1001"
-                    className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline whitespace-nowrap"
-                  >
-                    Inspect ORD-1001 →
-                  </Link>
+                    {/* Bharat Center logo inside phone */}
+                    <BrandMark className="h-9 w-9 sm:h-12 sm:w-12 shadow-sm" />
+
+                    {/* Vibrant green verified checkmark */}
+                    <div className="mt-3 sm:mt-4 flex h-11 w-11 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-[#22C55E] text-white shadow-[0_6px_16px_-4px_rgba(34,197,94,0.55)]">
+                      <Check strokeWidth={3} className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
+                    </div>
+
+                    {/* Confirmation copy */}
+                    <p className="mt-3 sm:mt-4 text-[12px] sm:text-base font-extrabold leading-tight text-[#0D2554]">
+                      Application
+                      <span className="block">Submitted!</span>
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -206,183 +418,338 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Supported Services at Launch — Compact Google Pay–Style Pill Directory */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:py-16 sm:px-6">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
-            {t.home.servicesSectionTitle}
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-            {t.home.servicesSectionSubtitle}
-          </p>
-        </div>
-
-        <div className="mt-7">
-          <ServicePillGrid />
-        </div>
-      </section>
-
-      {/* How It Works — 5 Clear Stages */}
-      <section className="border-y border-slate-200/80 bg-white/75">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <h2 className="text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
-                {t.home.howItWorksTitle}
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-                {t.home.howItWorksSubtitle}
-              </p>
-            </div>
-            <Link
-              to="/how-it-works"
-              className="text-sm font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline whitespace-nowrap"
+      {/* MAIN CONTENT CONTAINER */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        {/* FLOATING PILL SEARCH BAR */}
+        <div className="relative -mt-6 sm:-mt-7 z-20 mx-auto max-w-3xl">
+          <form
+            onSubmit={handleHeroSearchSubmit}
+            role="search"
+            aria-label="Search Bharat Center services"
+            className="flex items-center gap-2 rounded-full border border-[#DDE8F6] bg-white p-1.5 pl-4 shadow-[0_10px_28px_-8px_rgba(13,37,84,0.16)] focus-within:border-[#1D63D8] focus-within:ring-4 focus-within:ring-[#1D63D8]/10 transition-all"
+          >
+            <Search
+              className="h-5 w-5 shrink-0 text-[#486581]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSearchFocused(true);
+              }}
+              placeholder="Search PAN, GST, Voter ID..."
+              aria-label="Search PAN, GST, Voter ID, Passport, or PF services"
+              className="h-10 sm:h-11 min-w-0 flex-1 bg-transparent text-sm sm:text-base text-[#0D2554] placeholder:text-[#627D98] focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="inline-flex h-10 sm:h-11 shrink-0 items-center justify-center rounded-full bg-[#0D2554] px-5 sm:px-7 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#163675] transition-colors cursor-pointer"
             >
-              {t.nav.howItWorks} →
+              Search
+            </button>
+          </form>
+
+          {/* Live Catalogue Search Suggestions */}
+          {searchFocused && searchQuery.trim().length > 0 && (
+            <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-[#DCE7F5] bg-white shadow-xl">
+              {searchMatches.length > 0 ? (
+                <ul role="listbox" aria-label="Matching services" className="divide-y divide-[#EEF4FC]">
+                  {searchMatches.map((item) => (
+                    <li key={item.id}>
+                      <Link
+                        to={item.to}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setSearchFocused(false)}
+                        className="flex items-center gap-3 px-4 py-3 hover:bg-[#F5F8FD] transition-colors"
+                      >
+                        <ServiceCategoryIcon slug={item.categorySlug} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-[#0D2554] truncate">
+                            {item.title}
+                          </p>
+                          <p className="text-xs text-[#627D98] truncate">
+                            {item.categoryTitle} · {item.description}
+                          </p>
+                        </div>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#1D63D8]" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="px-4 py-3.5 text-sm text-[#486581]">
+                  No matching service for &ldquo;{searchQuery.trim()}&rdquo;.{' '}
+                  <Link
+                    to="/services"
+                    onMouseDown={(e) => e.preventDefault()}
+                    className="font-semibold text-[#1D63D8] hover:underline"
+                  >
+                    Browse all services
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* SECTION: POPULAR SERVICES */}
+        <section className="pt-7 pb-3 sm:pt-10 sm:pb-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2.5 text-lg sm:text-2xl font-extrabold tracking-tight text-[#0D2554]">
+              <span aria-hidden="true" className="h-5 sm:h-6 w-[3.5px] rounded-full bg-[#F5931E]" />
+              <span>Popular Services</span>
+            </h2>
+            <Link
+              to="/services"
+              className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#1D63D8] hover:text-[#0D2554] transition-colors whitespace-nowrap"
+            >
+              <span>View All</span>
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </Link>
           </div>
 
-          <ol className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
-            {howSteps.map((step, i) => (
-              <li key={step.title} className="fintech-card rounded-2xl p-5 flex flex-col">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 font-mono text-xs font-bold text-[#2563EB] tabular-nums ring-1 ring-blue-100">
-                  0{i + 1}
+          <div className="mt-4 flex gap-3 overflow-x-auto no-scrollbar pb-2 sm:grid sm:grid-cols-3 lg:grid-cols-6 sm:gap-4 sm:overflow-visible sm:pb-0">
+            {popularServiceTiles.map((tile) => (
+              <Link
+                key={tile.id}
+                to={tile.to}
+                className="group flex min-w-[84px] sm:min-w-0 shrink-0 sm:shrink flex-col items-center justify-center rounded-2xl border border-[#E6EEF8] bg-white px-2.5 py-3.5 sm:px-4 sm:py-5 text-center shadow-[0_4px_14px_-6px_rgba(13,37,84,0.1)] hover:border-[#93C5FD] hover:-translate-y-0.5 hover:shadow-[0_10px_22px_-10px_rgba(29,99,216,0.22)] transition-all"
+              >
+                <div className="transition-transform duration-200 group-hover:scale-105">
+                  <ServiceTileVector id={tile.id} />
+                </div>
+                <span className="mt-2 text-xs sm:text-sm font-bold leading-tight text-[#0D2554] group-hover:text-[#1D63D8]">
+                  {tile.label}
                 </span>
-                <h3 className="mt-4 text-base font-bold text-[#0F172A]">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{step.desc}</p>
-              </li>
+              </Link>
             ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* Trust & Transparency Pillars */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
-            {t.home.trustTitle}
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-            {t.home.trustSubtitle}
-          </p>
-        </div>
-
-        <div className="mt-10 grid gap-6 sm:grid-cols-2">
-          {trustPillars.map((pillar) => {
-            const Icon = pillar.icon;
-            return (
-              <div key={pillar.title} className="fintech-card flex gap-4 rounded-2xl p-6">
-                <div
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 ${pillar.accent}`}
-                >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-[#0F172A]">{pillar.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{pillar.desc}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Upgraded FAQ Accordion + Gradient-Bordered Support Card */}
-      <section className="border-t border-slate-200/80 bg-white/80">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-          <div className="grid gap-10 lg:grid-cols-12 items-start">
-            {/* Animated FAQ Accordion */}
-            <div className="min-w-0 lg:col-span-7">
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="text-2xl font-bold tracking-tight text-[#0F172A]">
-                  {t.home.faqPreviewTitle}
-                </h2>
-                <Link
-                  to="/faqs"
-                  className="text-sm font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline whitespace-nowrap"
-                >
-                  {t.home.faqPreviewLink} →
-                </Link>
-              </div>
-
-              <div className="mt-6 space-y-3">
-                {MOCK_FAQS.slice(0, 4).map((faq) => {
-                  const isOpen = openFaqId === faq.id;
-                  return (
-                    <div
-                      key={faq.id}
-                      className={`overflow-hidden rounded-xl border transition-colors duration-200 ${
-                        isOpen
-                          ? 'border-blue-200/90 bg-blue-50/55 shadow-xs'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
-                        aria-expanded={isOpen}
-                        className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-[#0F172A]"
-                      >
-                        <span>{pick(faq.question)}</span>
-                        <ChevronDown
-                          className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
-                            isOpen ? 'rotate-180 text-[#2563EB]' : 'text-slate-400'
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </button>
-
-                      <AnimatePresence initial={false}>
-                        {isOpen && (
-                          <motion.div
-                            key="content"
-                            initial={{height: 0, opacity: 0}}
-                            animate={{height: 'auto', opacity: 1}}
-                            exit={{height: 0, opacity: 0}}
-                            transition={{duration: 0.22, ease: [0.16, 1, 0.3, 1]}}
-                            className="overflow-hidden"
-                          >
-                            <p className="px-5 pb-4 text-sm leading-relaxed text-slate-600">
-                              {pick(faq.answer)}
-                            </p>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Soft Gradient-Bordered Support Card */}
-            <div className="min-w-0 lg:col-span-5">
-              <div className="rounded-2xl bg-gradient-to-br from-[#2563EB]/45 via-indigo-400/25 to-[#F59E0B]/50 p-[1.5px] shadow-[0_14px_36px_-14px_rgba(37,99,235,0.22)]">
-                <div className="rounded-[14.5px] bg-white p-7 sm:p-8 space-y-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0F172A] to-[#2563EB] text-white shadow-md shadow-blue-600/20">
-                    <FileCheck2 className="h-6 w-6" aria-hidden="true" />
-                  </div>
-                  <h3 className="text-xl font-bold text-[#0F172A]">{t.home.supportCtaTitle}</h3>
-                  <p className="text-sm leading-relaxed text-slate-600">{t.home.supportCtaDesc}</p>
-                  <div className="pt-2 flex flex-wrap gap-3">
-                    <Link
-                      to="/support"
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-5 text-sm font-semibold text-white shadow-sm shadow-blue-700/25 hover:brightness-110 transition-all"
-                    >
-                      {t.home.supportCtaButton}
-                    </Link>
-                    <Link
-                      to="/dashboard"
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-[#0F172A] hover:border-[#2563EB] hover:text-[#2563EB] hover:bg-blue-50/40 transition-all"
-                    >
-                      {t.nav.customerPreview}
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        {/* SECTION: SIMPLE PROCESS. CLEAR UPDATES. */}
+        <section className="py-4 sm:py-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2.5 text-lg sm:text-2xl font-extrabold tracking-tight text-[#0D2554]">
+              <span aria-hidden="true" className="h-5 sm:h-6 w-[3.5px] rounded-full bg-[#F5931E]" />
+              <span>Simple Process. Clear Updates.</span>
+            </h2>
+            <Link
+              to="/how-it-works"
+              className="hidden sm:inline-flex items-center gap-1 text-sm font-bold text-[#1D63D8] hover:text-[#0D2554] transition-colors whitespace-nowrap"
+            >
+              <span>How It Works</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-[#E6EEF8] bg-white px-3 py-5 sm:px-8 sm:py-7 shadow-[0_4px_16px_-6px_rgba(13,37,84,0.08)]">
+            <ol className="grid grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-start gap-x-1 sm:gap-x-3">
+              {processSteps.map((step, idx) => (
+                <React.Fragment key={step.num}>
+                  <li className="flex flex-col items-center text-center">
+                    <span className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-[#1D63D8] text-xs sm:text-sm font-extrabold text-white shadow-xs tabular-nums">
+                      {step.num}
+                    </span>
+                    <span className="mt-2.5 text-[11px] sm:text-sm font-semibold leading-tight text-[#0D2554] whitespace-pre-line">
+                      {step.label}
+                    </span>
+                  </li>
+                  {idx < processSteps.length - 1 && (
+                    <li aria-hidden="true" className="flex items-center justify-center pt-2 sm:pt-2.5 text-[#0D2554]/60">
+                      <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" />
+                    </li>
+                  )}
+                </React.Fragment>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* SECTION: WHY CHOOSE BHARAT CENTER? */}
+        <section className="py-4 sm:py-6">
+          <h2 className="flex items-center gap-2.5 text-lg sm:text-2xl font-extrabold tracking-tight text-[#0D2554]">
+            <span aria-hidden="true" className="h-5 sm:h-6 w-[3.5px] rounded-full bg-[#F5931E]" />
+            <span>Why Choose Bharat Center?</span>
+          </h2>
+
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+            {whyChooseCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <div
+                  key={card.title}
+                  className="flex flex-col items-center justify-center rounded-2xl border border-[#E6EEF8] bg-white px-3 py-4 sm:px-5 sm:py-6 text-center shadow-[0_4px_14px_-6px_rgba(13,37,84,0.08)]"
+                >
+                  <Icon
+                    strokeWidth={2}
+                    fill={card.fillIcon ? 'currentColor' : 'none'}
+                    className={`h-7 w-7 sm:h-8 sm:w-8 ${card.iconClass}`}
+                    aria-hidden="true"
+                  />
+                  <h3 className="mt-2.5 text-xs sm:text-base font-extrabold text-[#0D2554]">
+                    {card.title}
+                  </h3>
+                  <p className="mt-0.5 text-[11px] sm:text-xs font-medium text-[#486581]">
+                    {card.subtitle}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* SECTION: TRACK YOUR APPLICATION (DARK NAVY BANNER WITH INLINE WHITE INPUT & SAFFRON BUTTON) */}
+        <section id="track-application" className="py-4 sm:py-6 scroll-mt-20">
+          <div className="rounded-2xl bg-gradient-to-r from-[#081F4A] via-[#0F2F6B] to-[#092354] px-4 py-4 sm:px-7 sm:py-5 text-white shadow-[0_14px_30px_-10px_rgba(8,31,74,0.45)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-6">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
+                  <Search strokeWidth={2.2} className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base sm:text-xl font-extrabold tracking-tight text-white">
+                    Track Your Application
+                  </h2>
+                  <p className="mt-0.5 text-[11px] sm:text-xs text-blue-100/85">
+                    Enter your Application ID to check the latest status.
+                  </p>
+                </div>
+              </div>
+
+              <form
+                onSubmit={handleTrackSubmit}
+                aria-label="Track your application by Order ID"
+                className="flex items-center rounded-full bg-white p-1 pl-4 shadow-sm sm:min-w-[300px] lg:min-w-[340px]"
+              >
+                <label htmlFor="home-track-order-id" className="sr-only">
+                  Order ID
+                </label>
+                <input
+                  id="home-track-order-id"
+                  type="text"
+                  value={trackInput}
+                  onChange={(e) => {
+                    setTrackInput(e.target.value);
+                    if (trackFeedback) setTrackFeedback(null);
+                  }}
+                  placeholder="Order ID"
+                  className="h-9 min-w-0 flex-1 bg-transparent font-mono text-xs sm:text-sm font-semibold text-[#0D2554] placeholder:font-sans placeholder:font-medium placeholder:text-[#64748B] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-[#F5931E] px-5 sm:px-6 text-xs sm:text-sm font-extrabold text-[#0D2554] hover:bg-[#E48312] transition-colors cursor-pointer"
+                >
+                  Track
+                </button>
+              </form>
+            </div>
+
+            {/* Subtle quick-fill sample IDs & polite inline not-found feedback */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px] text-blue-100/80">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span>Try sample ID:</span>
+                {['ORD-1001', 'VOT-1001', 'ORD-1002'].map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setTrackInput(id);
+                      setTrackFeedback(null);
+                    }}
+                    className="font-mono font-bold text-white underline decoration-white/40 underline-offset-2 hover:text-[#FCD34D] cursor-pointer"
+                  >
+                    {id}
+                  </button>
+                ))}
+              </div>
+              <Link
+                to="/orders"
+                className="font-semibold text-[#FCD34D] hover:underline whitespace-nowrap"
+              >
+                View My Orders →
+              </Link>
+            </div>
+
+            {trackFeedback && (
+              <div
+                role="status"
+                className="mt-3 rounded-xl bg-white/12 px-3.5 py-2.5 text-xs text-amber-100 border border-white/15"
+              >
+                {trackFeedback}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* SECTION: FREQUENTLY ASKED QUESTIONS */}
+        <section className="pt-4 pb-10 sm:pt-6 sm:pb-14">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2.5 text-lg sm:text-2xl font-extrabold tracking-tight text-[#0D2554]">
+              <span aria-hidden="true" className="h-5 sm:h-6 w-[3.5px] rounded-full bg-[#F5931E]" />
+              <span>Frequently Asked Questions</span>
+            </h2>
+            <Link
+              to="/faqs"
+              className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#1D63D8] hover:text-[#0D2554] transition-colors whitespace-nowrap"
+            >
+              <span>View All</span>
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="mt-4 space-y-2.5">
+            {MOCK_FAQS.map((faq) => {
+              const isOpen = openFaqId === faq.id;
+              return (
+                <div
+                  key={faq.id}
+                  className={`overflow-hidden rounded-2xl border transition-all duration-200 ${
+                    isOpen
+                      ? 'border-[#93C5FD] bg-white shadow-[0_6px_20px_-10px_rgba(29,99,216,0.18)]'
+                      : 'border-[#E2ECF8] bg-[#EEF4FC]/70 hover:bg-white'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center justify-between gap-4 px-4 py-3.5 sm:px-5 sm:py-4 text-left text-sm sm:text-[15px] font-bold text-[#0D2554] cursor-pointer"
+                  >
+                    <span>{pick(faq.question)}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 sm:h-5 sm:w-5 shrink-0 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-[#1D63D8]' : 'text-[#0D2554]/70'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        key="faq-body"
+                        initial={{height: 0, opacity: 0}}
+                        animate={{height: 'auto', opacity: 1}}
+                        exit={{height: 0, opacity: 0}}
+                        transition={{duration: 0.2, ease: [0.16, 1, 0.3, 1]}}
+                        className="overflow-hidden"
+                      >
+                        <p className="border-t border-[#E6EEF8] px-4 py-3.5 sm:px-5 text-xs sm:text-sm leading-relaxed text-[#486581]">
+                          {pick(faq.answer)}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
     </div>
   );
 };

@@ -3,6 +3,7 @@ import type {BilingualText} from '../i18n/LocalizationContext';
 export type OrderStatus =
   | 'Draft'
   | 'Payment Pending'
+  | 'Pending'
   | 'Submitted'
   | 'Under Review'
   | 'Need Information'
@@ -11,6 +12,20 @@ export type OrderStatus =
   | 'Completed'
   | 'Rejected / Unable to Process'
   | 'Cancelled';
+
+export interface SubmittedFormField {
+  label: string;
+  value: string;
+}
+
+export interface UploadedOrderDocument {
+  id: string;
+  slotLabel: string;
+  fileName: string;
+  sizeLabel: string;
+  mimeType?: string;
+  previewDataUrl?: string;
+}
 
 export interface TrackerStepState {
   documentsUploaded: boolean;
@@ -43,23 +58,58 @@ export interface MockChildServiceOrder {
   missingInfoRequest?: BilingualText;
   finalOutputName?: string;
   linkedDocLabels: string[];
+  applicantMobile?: string;
+  submittedFormDetails?: SubmittedFormField[];
+  uploadedDocuments?: UploadedOrderDocument[];
   adminHandler: 'owner' | 'unassigned';
   adminInternalNote: string; // Strictly hidden from Customer UI views
   timeline: OrderTimelineEvent[];
 }
 
+export interface CustomerUserProfile {
+  uid: string;
+  fullName: string;
+  mobile: string;
+  email?: string;
+  photoURL?: string;
+  state: string;
+  district: string;
+  whatsappOptIn: boolean;
+  authProvider: 'mobile' | 'google';
+  createdAtLabel?: string;
+  createdAtMs?: number;
+}
+
 export interface MockParentOrder {
   id: string;
+  firestoreDocId?: string;
+  userId?: string;
   createdAt: string;
+  createdAtMs?: number;
   customerName: string;
+  customerEmail?: string;
+  applicantMobile?: string;
   customerState: string;
   customerDistrict: string;
   totalSnapshotInr: number;
-  paymentProvider: 'PhonePe';
-  paymentStatus: 'Verified Paid (Mock Preview)' | 'Payment Pending (Mock Preview)';
+  paymentProvider: string;
+  paymentStatus: 'Verified Paid' | 'Payment Pending';
   paymentReference: string;
   receiptRef: string;
   children: MockChildServiceOrder[];
+}
+
+export interface SupportCallbackRequest {
+  id: string;
+  firestoreDocId?: string;
+  customerName: string;
+  mobile: string;
+  orderRef: string;
+  serviceLabel: string;
+  queryNote: string;
+  timeLabel: string;
+  createdAtMs?: number;
+  resolved: boolean;
 }
 
 export interface MockSavedDocument {
@@ -93,13 +143,13 @@ export const MOCK_PARENT_ORDERS: MockParentOrder[] = [
   {
     id: 'ORD-1001',
     createdAt: '08 Dec 2026, 10:15 AM',
-    customerName: 'Aarav Sharma (Sample)',
+    customerName: 'Aarav Sharma',
     customerState: 'Uttar Pradesh',
     customerDistrict: 'Lucknow',
     totalSnapshotInr: 997,
     paymentProvider: 'PhonePe',
-    paymentStatus: 'Verified Paid (Mock Preview)',
-    paymentReference: 'PP-MOCK-882410',
+    paymentStatus: 'Verified Paid',
+    paymentReference: 'PP-TXN-882410',
     receiptRef: 'RCPT-1001',
     children: [
       {
@@ -251,13 +301,13 @@ export const MOCK_PARENT_ORDERS: MockParentOrder[] = [
   {
     id: 'ORD-1002',
     createdAt: '09 Dec 2026, 04:30 PM',
-    customerName: 'Aarav Sharma (Sample)',
+    customerName: 'Aarav Sharma',
     customerState: 'Maharashtra',
     customerDistrict: 'Pune',
     totalSnapshotInr: 498,
     paymentProvider: 'PhonePe',
-    paymentStatus: 'Verified Paid (Mock Preview)',
-    paymentReference: 'PP-MOCK-882955',
+    paymentStatus: 'Verified Paid',
+    paymentReference: 'PP-TXN-882955',
     receiptRef: 'RCPT-1002',
     children: [
       {
@@ -422,74 +472,62 @@ export const MOCK_NOTIFICATIONS: MockNotification[] = [
 export const MOCK_FAQS: FAQItem[] = [
   {
     id: 'faq-1',
-    category: 'general',
+    category: 'tracking',
     question: {
-      en: 'Is Bharat Center a government website or official CSC portal?',
-      hi: 'क्या भारत सेंटर कोई सरकारी वेबसाइट या आधिकारिक CSC पोर्टल है?',
+      en: 'How long does it take to process my PAN Card, Voter ID, or Passport application?',
+      hi: 'मेरे पैन कार्ड, वोटर आईडी या पासपोर्ट आवेदन को प्रोसेस होने में कितना समय लगता है?',
     },
     answer: {
-      en: 'No. Bharat Center is an independent, privately operated online service-assistance platform. We help customers review documents, prepare applications accurately, and track progress transparently. Official government departments make all final decisions and control external timelines.',
-      hi: 'नहीं। भारत सेंटर एक स्वतंत्र, निजी रूप से संचालित ऑनलाइन सेवा-सहायता मंच है। हम दस्तावेज़ जाँचने, आवेदन तैयार करने और प्रगति ट्रैक करने में मदद करते हैं। अंतिम निर्णय संबंधित सरकारी विभाग ही करते हैं।',
+      en: 'Our team typically reviews your documents and completes your application submission within 12–24 hours of receiving complete details. Once submitted, final approval and dispatch timelines depend on the respective issuing authority—typically 7–15 working days for PAN Card, 15–30 days for Voter ID verification, and as per your selected Passport Seva appointment slot.',
+      hi: 'पूर्ण विवरण प्राप्त होने के बाद हमारी टीम सामान्यतः 12–24 घंटों के भीतर आपके दस्तावेज़ों की समीक्षा और आवेदन जमा करने का कार्य पूरा कर लेती है। इसके बाद अंतिम स्वीकृति और डिलीवरी संबंधित विभाग के अनुसार होती है—आमतौर पर पैन कार्ड के लिए 7–15 कार्यदिवस, वोटर आईडी के लिए 15–30 दिन और पासपोर्ट के लिए आपके चुने गए अपॉइंटमेंट स्लॉट के अनुसार।',
     },
   },
   {
     id: 'faq-2',
-    category: 'pricing',
+    category: 'general',
     question: {
-      en: 'Are official government portal fees included in Bharat Center’s assistance fee?',
-      hi: 'क्या भारत सेंटर के सहायता शुल्क में आधिकारिक सरकारी पोर्टल शुल्क शामिल हैं?',
+      en: 'What documents are required, and how do I upload them safely?',
+      hi: 'कौन-से दस्तावेज़ आवश्यक हैं, और मैं उन्हें सुरक्षित रूप से कैसे अपलोड करूँ?',
     },
     answer: {
-      en: 'No. Bharat Center’s assistance fee is always displayed separately from official portal or third-party charges. Where official fees vary or depend on application type (such as Normal vs Tatkaal Passport), we disclose that clearly before checkout.',
-      hi: 'नहीं। भारत सेंटर का सहायता शुल्क हमेशा आधिकारिक पोर्टल या तृतीय-पक्ष शुल्क से अलग दिखाया जाता है। जहाँ आधिकारिक शुल्क भिन्न होते हैं, वह चेकआउट से पहले स्पष्ट रूप से बताया जाता है।',
+      en: 'Every service page displays a clear, upfront checklist of required documents—such as Aadhaar, existing ID proof, passport-size photo, or bank proof—before you begin. You can upload PDF, JPG, or PNG files (up to 5 MB) directly from your phone camera, gallery, or computer into your private encrypted Documents Vault.',
+      hi: 'हर सेवा पेज पर आवेदन शुरू करने से पहले आवश्यक दस्तावेज़ों की स्पष्ट चेकलिस्ट (जैसे आधार, पहचान पत्र, फ़ोटो या बैंक प्रमाण) दिखाई जाती है। आप सीधे अपने फ़ोन कैमरे, गैलरी या कंप्यूटर से PDF, JPG या PNG फ़ाइलें (5 MB तक) अपने निजी एन्क्रिप्टेड डॉक्यूमेंट्स वॉल्ट में सुरक्षित अपलोड कर सकते हैं।',
     },
   },
   {
     id: 'faq-3',
     category: 'tracking',
     question: {
-      en: 'Can I request multiple services in a single checkout and track them separately?',
-      hi: 'क्या मैं एक ही चेकआउट में कई सेवाएँ ऑर्डर करके उन्हें अलग-अलग ट्रैक कर सकता हूँ?',
+      en: 'How can I track the real-time status of my application?',
+      hi: 'मैं अपने आवेदन की रीयल-टाइम स्थिति कैसे ट्रैक कर सकता हूँ?',
     },
     answer: {
-      en: 'Yes. Combined checkout creates one Parent Order (for example, ORD-1001) and separate Child Service Orders (such as PAN-1001, VOT-1001, and GST-1001). Each child service has its own independent 5-step horizontal tracker so one service can finish while another is still in progress.',
-      hi: 'हाँ। संयुक्त चेकआउट से एक पेरेंट ऑर्डर (जैसे ORD-1001) और अलग-अलग चाइल्ड सर्विस ऑर्डर (जैसे PAN-1001, VOT-1001, GST-1001) बनते हैं। प्रत्येक सेवा का अपना स्वतंत्र 5-चरणीय हॉरिज़ॉन्टल ट्रैकर होता है।',
+      en: 'Use your Order ID (for example, ORD-1001) on the homepage Quick Track bar or visit My Orders in your dashboard. Every individual service includes a live 5-step horizontal progress tracker showing document verification, details review, payment confirmation, team processing, and final output delivery—plus instant in-app alerts for every update.',
+      hi: 'होमपेज पर क्विक ट्रैक बॉक्स में अपना ऑर्डर आईडी (जैसे ORD-1001) दर्ज करें या डैशबोर्ड में "मेरे ऑर्डर" खोलें। प्रत्येक सेवा के लिए लाइव 5-चरणीय हॉरिज़ॉन्टल ट्रैकर और हर अपडेट पर तुरंत इन-ऐप सूचनाएँ उपलब्ध हैं।',
     },
   },
   {
     id: 'faq-4',
-    category: 'privacy',
+    category: 'general',
     question: {
-      en: 'What happens when I delete a saved document from My Documents?',
-      hi: 'जब मैं "मेरे दस्तावेज़" से कोई सेव दस्तावेज़ डिलीट करता हूँ तो क्या होता है?',
+      en: 'What if there is a mistake in my submitted details or documents?',
+      hi: 'यदि मेरे जमा किए गए विवरण या दस्तावेज़ों में कोई त्रुटि हो जाए तो क्या होगा?',
     },
     answer: {
-      en: 'When live storage is active, deleting a document immediately removes it from your dashboard, deletes the active private storage file, and removes linked metadata/associations. We never keep hidden copies for monetization, analytics, or AI training. Lawful backup/replica expiry and mandatory financial records are disclosed separately in our Privacy Policy.',
-      hi: 'लाइव स्टोरेज में दस्तावेज़ डिलीट करने पर वह तुरंत आपके डैशबोर्ड से हटता है, सक्रिय निजी स्टोरेज फ़ाइल डिलीट होती है और लिंक मेटाडेटा हटा दिया जाता है। हम कभी छुपी प्रतियाँ नहीं रखते।',
+      en: 'Our team carefully checks every form and uploaded scan before submission. If a document is blurry, cropped, or mismatched, we pause your application immediately, notify you under "Need Information", and let you upload a corrected file—or you can reach out through Support before processing starts so we can fix it right away.',
+      hi: 'हमारी टीम आवेदन जमा करने से पहले प्रत्येक फ़ॉर्म और स्कैन की सावधानीपूर्वक जाँच करती है। यदि कोई दस्तावेज़ धुंधला या अपूर्ण हो, तो हम तुरंत आपको "अतिरिक्त जानकारी आवश्यक" अलर्ट भेजते हैं ताकि आप सही फ़ाइल अपलोड कर सकें, या आप सहायता टीम से संपर्क करके इसे तुरंत सुधारवा सकते हैं।',
     },
   },
   {
     id: 'faq-5',
-    category: 'tracking',
-    question: {
-      en: 'Does the 12–24 hour target guarantee government approval within 24 hours?',
-      hi: 'क्या 12–24 घंटे का लक्ष्य 24 घंटे में सरकारी स्वीकृति की गारंटी देता है?',
-    },
-    answer: {
-      en: 'No. The 12–24 hour target applies strictly to Bharat Center’s internal team-side review and submission work where practical. External department processing, police verification, BLO visits, and biometric appointments depend solely on government departments.',
-      hi: 'नहीं। 12–24 घंटे का लक्ष्य केवल भारत सेंटर की आंतरिक टीम-साइड समीक्षा व प्रोसेसिंग के लिए है। बाहरी विभागीय प्रक्रिया और स्वीकृति पूर्णतः सरकारी विभागों पर निर्भर करती है।',
-    },
-  },
-  {
-    id: 'faq-6',
     category: 'privacy',
     question: {
-      en: 'Will Bharat Center ever ask for my bank OTP, UPI PIN, or card PIN?',
-      hi: 'क्या भारत सेंटर कभी मेरा बैंक OTP, UPI PIN या कार्ड PIN माँगेगा?',
+      en: 'Is my personal data and uploaded ID proof kept secure and private?',
+      hi: 'क्या मेरा व्यक्तिगत डेटा और अपलोड किए गए पहचान पत्र सुरक्षित और निजी रखे जाते हैं?',
     },
     answer: {
-      en: 'Never. While a legitimate government portal step (such as PAN or EPFO portal verification) may require a customer-side portal OTP, Bharat Center will never ask for bank OTPs, UPI PINs, card PINs, or unrelated account passwords.',
-      hi: 'कभी नहीं। हालांकि कुछ सरकारी पोर्टल चरणों में ग्राहक की ओर से पोर्टल OTP की आवश्यकता हो सकती है, भारत सेंटर कभी भी बैंक OTP, UPI PIN, कार्ड PIN या असंबंधित पासवर्ड नहीं माँगता।',
+      en: 'Yes. All uploaded identity proofs are stored in private, access-controlled storage with no public download links and are never sold or shared with third parties. You stay in complete control—you can rename, replace, or permanently delete any saved document from your Documents Vault at any time. We also never ask for bank OTPs, UPI PINs, or card PINs.',
+      hi: 'हाँ। आपके सभी पहचान पत्र निजी और सुरक्षित स्टोरेज में रखे जाते हैं, जिनका कोई पब्लिक लिंक नहीं होता और इन्हें कभी किसी तीसरे पक्ष को नहीं बेचा या साझा किया जाता। आप जब चाहें अपने डॉक्यूमेंट्स वॉल्ट से किसी भी फ़ाइल को स्थायी रूप से डिलीट कर सकते हैं। हम कभी बैंक OTP, UPI PIN या कार्ड PIN नहीं माँगते।',
     },
   },
 ];

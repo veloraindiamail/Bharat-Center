@@ -6,16 +6,13 @@ import {
   ClipboardList,
   FileText,
   FolderLock,
-  Headphones,
   Home,
-  Info,
   LayoutDashboard,
   LayoutGrid,
   Menu,
   Package,
   Settings,
   Shield,
-  ShieldCheck,
   ShoppingBag,
   User,
   Users,
@@ -23,144 +20,109 @@ import {
 } from 'lucide-react';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
-import {MOCK_SERVICE_CATEGORIES} from '../data/mockCatalogue';
 import {BrandMark} from './BrandMark';
+import {LanguageDropdown} from './LanguageDropdown';
 import {OfflineIndicator, PWAInstallButton} from './PWAControls';
 
-export const MockPreviewBar: React.FC = () => {
-  const {t} = useLocalization();
-  return (
-    <div className="border-b border-amber-200/80 bg-gradient-to-r from-amber-50 via-amber-50/90 to-orange-50/70 text-amber-950">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
-        <div className="flex items-start sm:items-center gap-2 min-w-0">
-          <Info className="mt-0.5 sm:mt-0 h-3.5 w-3.5 shrink-0 text-[#D97706]" aria-hidden="true" />
-          <p className="min-w-0 leading-snug">
-            <span className="font-semibold text-[#92400E]">{t.mockBanner.label}:</span>{' '}
-            <span className="text-amber-900/90">{t.mockBanner.detail}</span>
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export const LanguageSwitcher: React.FC<{compact?: boolean}> = ({compact = false}) => {
-  const {locale, setLocale} = useLocalization();
-  return (
-    <div
-      className="inline-flex items-center rounded-lg border border-slate-200/90 bg-slate-100/90 p-0.5 text-xs font-medium"
-      role="group"
-      aria-label="Language selection"
-    >
-      <button
-        type="button"
-        onClick={() => setLocale('en')}
-        aria-pressed={locale === 'en'}
-        className={`rounded-md px-2 sm:px-2.5 py-1.5 transition-all whitespace-nowrap ${
-          locale === 'en'
-            ? 'bg-white text-[#0F172A] shadow-xs font-semibold'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-      >
-        {compact ? 'EN' : 'English'}
-      </button>
-      <button
-        type="button"
-        onClick={() => setLocale('hi')}
-        aria-pressed={locale === 'hi'}
-        className={`rounded-md px-2 sm:px-2.5 py-1.5 transition-all whitespace-nowrap ${
-          locale === 'hi'
-            ? 'bg-white text-[#0F172A] shadow-xs font-semibold'
-            : 'text-slate-600 hover:text-slate-900'
-        }`}
-      >
-        {compact ? 'हिं' : 'हिन्दी'}
-      </button>
-    </div>
-  );
-};
+export const LanguageSwitcher: React.FC<{compact?: boolean; dark?: boolean}> = ({
+  compact = false,
+  dark = false,
+}) => <LanguageDropdown compact={compact} dark={dark} />;
 
 /**
- * Native App-Style Fixed Mobile Bottom Navigation Bar (Amazon-inspired clean outline tabs)
+ * Native App-Style Fixed Mobile Bottom Navigation Bar matching the Bharat Center reference UI
  * Strictly mobile-only (`md:hidden`) so desktop layouts stay completely untouched.
  */
 export const MobileBottomNav: React.FC = () => {
-  const {locale} = useLocalization();
+  const {unreadCount} = usePreviewState();
   const location = useLocation();
   const path = location.pathname;
 
   const tabs = [
     {
       to: '/',
-      label: locale === 'hi' ? 'होम' : 'Home',
+      label: 'Home',
       icon: Home,
       isActive: path === '/' || path === '/dashboard',
+      badge: 0,
     },
     {
       to: '/services',
-      label: locale === 'hi' ? 'सेवाएँ' : 'Services',
+      label: 'Services',
       icon: LayoutGrid,
       isActive: path.startsWith('/services'),
+      badge: 0,
     },
     {
       to: '/orders',
-      label: locale === 'hi' ? 'ऑर्डर' : 'My Orders',
+      label: 'Orders',
       icon: ClipboardList,
       isActive: path.startsWith('/orders') || path.startsWith('/checkout'),
+      badge: 0,
     },
     {
-      to: '/support',
-      label: locale === 'hi' ? 'सहायता' : 'Support',
-      icon: Headphones,
-      isActive:
-        path.startsWith('/support') ||
-        path.startsWith('/faqs') ||
-        path.startsWith('/how-it-works'),
+      to: '/notifications',
+      label: 'Alerts',
+      icon: Bell,
+      isActive: path.startsWith('/notifications'),
+      badge: unreadCount,
     },
     {
       to: '/settings',
-      label: locale === 'hi' ? 'सेटिंग्स' : 'Settings',
-      icon: Settings,
+      label: 'Profile',
+      icon: User,
       isActive:
         path.startsWith('/settings') ||
         path.startsWith('/documents') ||
-        path.startsWith('/notifications') ||
+        path.startsWith('/support') ||
+        path.startsWith('/login') ||
+        path.startsWith('/signup') ||
         path.startsWith('/admin'),
+      badge: 0,
     },
   ];
 
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-200 bg-white shadow-lg md:hidden pb-safe"
+      className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#E4ECF6] bg-white shadow-[0_-4px_18px_-6px_rgba(13,37,84,0.1)] md:hidden pb-safe"
     >
       <div className="grid grid-cols-5 h-16">
         {tabs.map((tab) => {
           const Icon = tab.icon;
+          const isHomeActive = tab.to === '/' && tab.isActive;
           return (
             <Link
               key={tab.to}
               to={tab.to}
               aria-current={tab.isActive ? 'page' : undefined}
               className={`relative flex flex-col items-center justify-center px-1 pt-1 transition-colors ${
-                tab.isActive ? 'text-[#2563EB]' : 'text-[#475569] hover:text-[#0F172A]'
+                tab.isActive ? 'text-[#F5931E]' : 'text-[#0D2554]/80 hover:text-[#0D2554]'
               }`}
             >
-              {/* Sharp Amazon-style top active indicator bar */}
+              {/* Crisp top active indicator bar */}
               {tab.isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 left-1/2 h-[3px] w-10 -translate-x-1/2 rounded-b-full bg-gradient-to-r from-[#0F172A] to-[#2563EB]"
+                  className="absolute top-0 left-1/2 h-[3px] w-12 -translate-x-1/2 rounded-b-full bg-[#F5931E]"
                 />
               )}
-              <Icon
-                strokeWidth={1.75}
-                className="h-[22px] w-[22px] shrink-0"
-                aria-hidden="true"
-              />
+              <span className="relative inline-flex">
+                <Icon
+                  strokeWidth={tab.isActive ? 2 : 1.75}
+                  fill={isHomeActive ? '#F5931E' : 'none'}
+                  className="h-[22px] w-[22px] shrink-0"
+                  aria-hidden="true"
+                />
+                {tab.badge > 0 && (
+                  <span className="absolute -top-1.5 -right-2 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-white">
+                    {tab.badge}
+                  </span>
+                )}
+              </span>
               <span
                 className={`mt-1 text-[11px] leading-none truncate max-w-full ${
-                  tab.isActive ? 'font-bold text-[#0F172A]' : 'font-medium text-[#475569]'
+                  tab.isActive ? 'font-bold text-[#F5931E]' : 'font-medium text-[#0D2554]'
                 }`}
               >
                 {tab.label}
@@ -174,60 +136,82 @@ export const MobileBottomNav: React.FC = () => {
 };
 
 export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) => {
-  const {t, pick} = useLocalization();
-  const {basket, unreadCount} = usePreviewState();
+  const {t} = useLocalization();
+  const {basket, unreadCount, setPendingServiceToApply, setReturnPage} = usePreviewState();
+  const location = useLocation();
   const [tabletMenuOpen, setTabletMenuOpen] = useState(false);
 
   const navLinkClass = ({isActive}: {isActive: boolean}) =>
     `text-sm font-medium transition-colors whitespace-nowrap shrink-0 py-1.5 ${
       isActive
-        ? 'text-[#2563EB] font-semibold border-b-2 border-[#2563EB]'
-        : 'text-slate-600 hover:text-[#0F172A]'
+        ? 'text-[#1D63D8] font-semibold border-b-2 border-[#1D63D8]'
+        : 'text-[#334E68] hover:text-[#0D2554]'
     }`;
 
-  return (
-    <div className="min-h-screen flex flex-col bg-fintech-canvas text-[#0F172A] pb-20 md:pb-0">
-      <MockPreviewBar />
+  const handleTrackNavClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    setTabletMenuOpen(false);
+    if (location.pathname === '/') {
+      const el = document.getElementById('track-application');
+      if (el) {
+        e.preventDefault();
+        el.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }
+    }
+  };
 
-      {/* Frosted-Glass Sticky Top Navigation Bar (Simplified on Mobile, Unchanged on Desktop) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md shadow-[0_1px_16px_-6px_rgba(15,23,42,0.08)]">
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F5F8FD] text-[#0D2554] pb-20 md:pb-0">
+      {/* Clean White Sticky App Header */}
+      <header className="sticky top-0 z-30 border-b border-[#E6EEF8] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 sm:gap-6 px-4 sm:px-6">
-          {/* Zone 1: Brand Badge & Wordmark */}
+          {/* Left: Brand Logo + Bharat Center + Digital Services. Simplified. */}
           <Link
             to="/"
-            className="flex items-center gap-2 sm:gap-2.5 text-base sm:text-lg font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 group"
+            onClick={() => setTabletMenuOpen(false)}
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group"
           >
-            <BrandMark className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 drop-shadow-xs transition-transform group-hover:scale-[1.03]" />
-            <span>Bharat Center</span>
+            <BrandMark className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 drop-shadow-xs transition-transform group-hover:scale-[1.03]" />
+            <div className="flex flex-col leading-tight">
+              <span className="text-[17px] sm:text-lg font-extrabold tracking-tight text-[#0D2554]">
+                Bharat Center
+              </span>
+              <span className="text-[11px] font-semibold text-[#1D63D8] tracking-normal">
+                Digital Services. Simplified.
+              </span>
+            </div>
           </Link>
 
-          {/* Zone 2: Clean Single-Line Desktop Navigation Links */}
+          {/* Center: Clean Single-Line Desktop Navigation Links */}
           <nav className="hidden lg:flex items-center gap-7" aria-label="Primary navigation">
+            <NavLink to="/" end className={navLinkClass}>
+              Home
+            </NavLink>
             <NavLink to="/services" className={navLinkClass}>
-              {t.nav.services}
+              Services
+            </NavLink>
+            <Link
+              to="/#track-application"
+              onClick={handleTrackNavClick}
+              className="text-sm font-medium text-[#334E68] hover:text-[#1D63D8] transition-colors whitespace-nowrap shrink-0 py-1.5"
+            >
+              Track Application
+            </Link>
+            <NavLink to="/faqs" className={navLinkClass}>
+              FAQs
             </NavLink>
             <NavLink to="/how-it-works" className={navLinkClass}>
-              {t.nav.howItWorks}
-            </NavLink>
-            <NavLink to="/faqs" className={navLinkClass}>
-              {t.nav.faqs}
-            </NavLink>
-            <NavLink to="/support" className={navLinkClass}>
-              {t.nav.support}
-            </NavLink>
-            <NavLink to="/dashboard" className={navLinkClass}>
-              {t.nav.customerPreview}
+              About Us
             </NavLink>
           </nav>
 
-          {/* Zone 3: Language + Compact Mobile Profile Icon / Desktop Sign In CTA */}
+          {/* Right: Language Pill + Circular Notification Bell + Desktop Login CTA */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <LanguageSwitcher compact />
 
             {basket.length > 0 && (
               <Link
                 to="/checkout"
-                className="relative inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 sm:px-3 text-xs font-semibold text-[#2563EB] hover:bg-blue-100/70 transition-colors whitespace-nowrap"
+                className="relative inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-[#EBF3FF] px-3 text-xs font-bold text-[#1D63D8] hover:bg-blue-100/80 transition-colors whitespace-nowrap"
                 aria-label={`${t.nav.basket} (${basket.length})`}
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
@@ -235,40 +219,43 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
               </Link>
             )}
 
-            {/* Compact Mobile Sign In / Profile Icon (replaces cluttered mobile hamburger) */}
-            <Link
-              to="/login"
-              aria-label={t.nav.signIn}
-              className="inline-flex md:hidden h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0F172A] shadow-xs hover:border-[#2563EB] hover:text-[#2563EB] transition-colors"
-            >
-              <User strokeWidth={1.85} className="h-4.5 w-4.5" aria-hidden="true" />
-            </Link>
-
+            {/* Circular Notification Bell visible on both mobile and desktop */}
             <Link
               to="/notifications"
-              className="relative hidden md:inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white/90 text-slate-700 hover:border-blue-300 hover:text-[#2563EB] transition-colors"
+              className="relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-[#DCE7F5] bg-[#F8FAFC] text-[#0D2554] shadow-[0_2px_8px_-3px_rgba(13,37,84,0.12)] hover:border-[#2563EB] hover:text-[#2563EB] transition-colors"
               aria-label={`${t.nav.notifications} (${unreadCount} unread)`}
             >
-              <Bell className="h-4 w-4" aria-hidden="true" />
+              <Bell strokeWidth={1.85} className="h-[18px] w-[18px]" aria-hidden="true" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#2563EB] px-1 text-[10px] font-semibold text-white tabular-nums shadow-xs">
-                  {unreadCount}
-                </span>
+                <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-[#DC2626] ring-2 ring-white" />
               )}
             </Link>
 
+            {/* Primary Deep Navy Pill Login / Register Button (Tablet & Desktop) */}
             <Link
-              to="/login"
-              className="hidden md:inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-700/25 hover:shadow-md hover:shadow-blue-600/30 hover:brightness-110 transition-all whitespace-nowrap shrink-0 min-h-[40px]"
+              to="/signup"
+              onClick={() => {
+                const isAuthRoute =
+                  location.pathname.startsWith('/login') ||
+                  location.pathname.startsWith('/signup') ||
+                  location.pathname.startsWith('/verify-otp') ||
+                  location.pathname.startsWith('/forgot-password') ||
+                  location.pathname.startsWith('/reset-password');
+                if (!isAuthRoute) {
+                  setReturnPage(`${location.pathname}${location.search}${location.hash}`);
+                  setPendingServiceToApply(null);
+                }
+              }}
+              className="hidden md:inline-flex items-center justify-center rounded-full bg-[#0D2554] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#163675] transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
             >
-              {t.nav.signIn}
+              Login / Register
             </Link>
 
-            {/* Tablet-only drawer toggle (hidden on mobile where bottom bar lives, hidden on desktop lg+) */}
+            {/* Tablet-only Menu Toggle (md to lg) */}
             <button
               type="button"
               onClick={() => setTabletMenuOpen((v) => !v)}
-              className="hidden md:inline-flex lg:hidden h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              className="hidden md:inline-flex lg:hidden h-10 w-10 items-center justify-center rounded-full border border-[#DCE7F5] bg-white text-[#0D2554] hover:bg-[#F5F8FD] transition-colors"
               aria-label="Toggle navigation menu"
               aria-expanded={tabletMenuOpen}
             >
@@ -277,28 +264,52 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
           </div>
         </div>
 
-        {/* Tablet Drawer (md to lg only) */}
+        {/* Tablet Expandable Menu */}
         {tabletMenuOpen && (
-          <div className="hidden md:block lg:hidden border-t border-slate-200 bg-white/95 backdrop-blur-md px-6 py-4 shadow-lg">
+          <div className="hidden md:block lg:hidden border-t border-[#E6EEF8] bg-white px-6 py-4 shadow-md">
             <nav className="flex flex-wrap items-center gap-2" aria-label="Tablet menu">
-              {[
-                {to: '/', label: t.nav.home},
-                {to: '/services', label: t.nav.services},
-                {to: '/how-it-works', label: t.nav.howItWorks},
-                {to: '/faqs', label: t.nav.faqs},
-                {to: '/support', label: t.nav.support},
-                {to: '/dashboard', label: t.nav.customerPreview},
-                {to: '/admin', label: t.nav.adminPreview},
-              ].map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setTabletMenuOpen(false)}
-                  className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-[#2563EB]"
-                >
-                  {item.label}
-                </Link>
-              ))}
+              <Link
+                to="/"
+                onClick={() => setTabletMenuOpen(false)}
+                className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
+              >
+                Home
+              </Link>
+              <Link
+                to="/services"
+                onClick={() => setTabletMenuOpen(false)}
+                className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
+              >
+                Services
+              </Link>
+              <Link
+                to="/#track-application"
+                onClick={handleTrackNavClick}
+                className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
+              >
+                Track Application
+              </Link>
+              <Link
+                to="/faqs"
+                onClick={() => setTabletMenuOpen(false)}
+                className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
+              >
+                FAQs
+              </Link>
+              <Link
+                to="/how-it-works"
+                onClick={() => setTabletMenuOpen(false)}
+                className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
+              >
+                About Us
+              </Link>
+              <Link
+                to="/dashboard"
+                onClick={() => setTabletMenuOpen(false)}
+                className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
+              >
+                {t.nav.customerPreview}
+              </Link>
             </nav>
           </div>
         )}
@@ -306,118 +317,146 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
 
       <main className="flex-1 min-w-0">{children}</main>
 
-      {/* Deep Obsidian Navy Footer (#090D16) with Glassmorphic Private-Platform Disclaimer */}
-      <footer className="relative overflow-hidden border-t border-slate-800/80 bg-[#090D16] text-slate-300">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-blue-600/[0.09] to-transparent"
-        />
+      {/* Deep Navy Blue 4-Column Footer (#102A43) */}
+      <footer className="relative bg-[#102A43] text-slate-200">
+        <div className="tricolour-bar h-[3px] w-full" aria-hidden="true" />
 
-        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6">
-          {/* Refined Glassmorphic Disclaimer Box */}
-          <div className="mb-12 rounded-2xl border border-white/15 bg-white/[0.04] p-6 sm:p-7 backdrop-blur-md shadow-[0_12px_36px_-16px_rgba(0,0,0,0.6)]">
-            <div className="flex items-start gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 border border-amber-400/25 text-[#F59E0B]">
-                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-white tracking-tight">
-                  {t.brand.privateDisclosureShort}
-                </p>
-                <p className="mt-2 text-xs leading-relaxed text-slate-300/90 max-w-4xl">
-                  {t.brand.privateDisclosureFull}
-                </p>
-              </div>
-            </div>
-          </div>
-
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-3.5">
-              <div className="flex items-center gap-2.5 text-base font-bold text-white">
-                <BrandMark className="h-8 w-8" />
-                <span>Bharat Center</span>
-              </div>
-              <p className="text-xs leading-relaxed text-slate-400">{t.brand.tagline}</p>
-              <p className="text-xs text-slate-500">{t.footer.plannedDomainNote}</p>
+            {/* Column 1: Bharat Center */}
+            <div className="space-y-4">
+              <Link to="/" className="inline-flex items-center gap-2.5 group">
+                <BrandMark className="h-9 w-9 shrink-0" />
+                <div className="flex flex-col leading-tight">
+                  <span className="text-lg font-bold text-white tracking-tight">Bharat Center</span>
+                  <span className="text-[11px] font-medium text-[#93C5FD]">
+                    Digital Services. Simplified.
+                  </span>
+                </div>
+              </Link>
+              <p className="text-xs leading-relaxed text-slate-300/90 max-w-xs">
+                Independent private online service-assistance platform helping citizens across India
+                apply for and track PAN Card, Voter ID, Passport, PF / EPFO, and GST services from
+                home.
+              </p>
               <div className="pt-1">
                 <PWAInstallButton variant="dark" />
               </div>
             </div>
 
+            {/* Column 2: Quick Links */}
             <div>
-              <h3 className="text-sm font-semibold text-white">{t.footer.servicesHeading}</h3>
-              <ul className="mt-4 space-y-2.5 text-xs text-slate-400">
-                {MOCK_SERVICE_CATEGORIES.map((cat) => (
-                  <li key={cat.id}>
-                    <Link
-                      to={`/services/${cat.slug}`}
-                      className="hover:text-white transition-colors"
-                    >
-                      {pick(cat.title)}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-semibold text-white">{t.footer.platformHeading}</h3>
-              <ul className="mt-4 space-y-2.5 text-xs text-slate-400">
+              <h3 className="text-sm font-semibold text-white tracking-wide">Quick Links</h3>
+              <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
                 <li>
-                  <Link to="/how-it-works" className="hover:text-white transition-colors">
-                    {t.nav.howItWorks}
+                  <Link to="/" className="hover:text-white transition-colors">
+                    Home
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/services" className="hover:text-white transition-colors">
+                    Services
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/#track-application"
+                    onClick={handleTrackNavClick}
+                    className="hover:text-white transition-colors"
+                  >
+                    Track Application
                   </Link>
                 </li>
                 <li>
                   <Link to="/faqs" className="hover:text-white transition-colors">
-                    {t.nav.faqs}
+                    FAQs
                   </Link>
                 </li>
                 <li>
-                  <Link to="/support" className="hover:text-white transition-colors">
-                    {t.nav.support}
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/dashboard" className="hover:text-white transition-colors">
-                    {t.nav.customerPreview}
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/admin" className="hover:text-white transition-colors">
-                    {t.nav.adminPreview}
+                  <Link to="/how-it-works" className="hover:text-white transition-colors">
+                    About Us
                   </Link>
                 </li>
               </ul>
             </div>
 
+            {/* Column 3: Important Links */}
             <div>
-              <h3 className="text-sm font-semibold text-white">{t.footer.legalHeading}</h3>
-              <ul className="mt-4 space-y-2.5 text-xs text-slate-400">
+              <h3 className="text-sm font-semibold text-white tracking-wide">Important Links</h3>
+              <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
                 <li>
-                  <Link to="/privacy-policy" className="hover:text-white transition-colors">
-                    {t.legal.privacyTitle}
+                  <Link to="/dashboard" className="hover:text-white transition-colors">
+                    Customer Portal
                   </Link>
                 </li>
                 <li>
-                  <Link to="/terms" className="hover:text-white transition-colors">
-                    {t.legal.termsTitle}
+                  <Link to="/orders" className="hover:text-white transition-colors">
+                    My Orders
                   </Link>
                 </li>
                 <li>
-                  <Link to="/refund-policy" className="hover:text-white transition-colors">
-                    {t.legal.refundTitle}
+                  <Link to="/documents" className="hover:text-white transition-colors">
+                    My Documents
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/support" className="hover:text-white transition-colors">
+                    Support Center
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/admin" className="hover:text-white transition-colors">
+                    Owner Admin
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 4: Contact Us */}
+            <div>
+              <h3 className="text-sm font-semibold text-white tracking-wide">Contact Us</h3>
+              <ul className="mt-4 space-y-3 text-sm text-slate-300">
+                <li>
+                  <a
+                    href="mailto:support@bharatcenter.com"
+                    className="hover:text-white transition-colors break-all"
+                  >
+                    support@bharatcenter.com
+                  </a>
+                </li>
+                <li className="text-slate-300/90">services.bharatcenter.com</li>
+                <li className="text-xs leading-relaxed text-slate-400">
+                  Online assistance across all Indian States &amp; Union Territories.
+                </li>
+                <li className="pt-1">
+                  <Link
+                    to="/support"
+                    className="inline-flex items-center text-sm font-semibold text-[#93C5FD] hover:text-white transition-colors"
+                  >
+                    Open Support Desk →
                   </Link>
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="mt-12 border-t border-white/10 pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
-            <p>
-              © {new Date().getFullYear()} {t.footer.rights}
-            </p>
-            <p>Payments: PhonePe only (MVP) · Language: English / हिन्दी</p>
+          {/* Bottom Legal & Copyright Bar */}
+          <div className="mt-12 border-t border-white/15 pt-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Link to="/privacy-policy" className="hover:text-white transition-colors">
+                Privacy Policy
+              </Link>
+              <Link to="/terms" className="hover:text-white transition-colors">
+                Terms &amp; Conditions
+              </Link>
+              <Link to="/terms#disclaimer" className="hover:text-white transition-colors">
+                Disclaimer
+              </Link>
+              <Link to="/refund-policy" className="hover:text-white transition-colors">
+                Refund Policy
+              </Link>
+            </div>
+            <p>© {new Date().getFullYear()} Bharat Center. All rights reserved.</p>
           </div>
         </div>
       </footer>
@@ -443,32 +482,33 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A] pb-20 md:pb-0">
-      <MockPreviewBar />
-
-      {/* Workspace Frosted Top Bar (Simplified on Mobile, Full Controls on Desktop) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+    <div className="min-h-screen flex flex-col bg-[#F5F8FC] text-[#102A43] pb-24 md:pb-0">
+      {/* Workspace Sticky Header aligned with Bharat Center Brand Identity */}
+      <header className="sticky top-0 z-30 border-b border-[#DCE7F5] bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               to="/"
-              className="flex items-center gap-2 text-base font-bold text-[#0F172A] whitespace-nowrap shrink-0"
+              className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group"
             >
-              <BrandMark className="h-7 w-7" />
-              <span>Bharat Center</span>
+              <BrandMark className="h-9 w-9 shrink-0 drop-shadow-xs transition-transform group-hover:scale-[1.03]" />
+              <div className="flex flex-col leading-tight">
+                <span className="text-[17px] font-extrabold tracking-tight text-[#102A43]">
+                  Bharat Center
+                </span>
+                <span className="text-[11px] font-semibold text-[#2563EB]">
+                  Digital Services. Simplified.
+                </span>
+              </div>
             </Link>
-            <span className="hidden sm:inline text-slate-300" aria-hidden="true">/</span>
-            <span className="hidden sm:inline text-xs font-medium text-slate-500 truncate">
-              {t.nav.customerPreview}
-            </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <LanguageSwitcher compact />
             {basket.length > 0 && (
               <Link
                 to="/checkout"
-                className="inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-[#2563EB] transition-colors"
+                className="inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-[#EBF3FF] px-3 text-xs font-bold text-[#2563EB] hover:bg-blue-100/80 transition-colors"
                 aria-label={t.nav.basket}
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
@@ -477,12 +517,12 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
             )}
             <Link
               to="/notifications"
-              className="relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full sm:rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-[#2563EB] transition-colors"
+              className="relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-[#DCE7F5] bg-[#F8FAFC] text-[#102A43] shadow-[0_2px_8px_-3px_rgba(16,42,67,0.12)] hover:border-[#2563EB] hover:text-[#2563EB] transition-colors"
               aria-label={`${t.nav.notifications} (${unreadCount})`}
             >
-              <Bell strokeWidth={1.85} className="h-4 w-4" aria-hidden="true" />
+              <Bell strokeWidth={1.85} className="h-[18px] w-[18px]" aria-hidden="true" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#2563EB] px-1 text-[10px] font-semibold text-white tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-white">
                   {unreadCount}
                 </span>
               )}
@@ -490,13 +530,13 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
             <Link
               to="/settings"
               aria-label={t.nav.profile}
-              className="inline-flex md:hidden h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0F172A] hover:border-[#2563EB] hover:text-[#2563EB] transition-colors"
+              className="inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-[#DCE7F5] bg-[#EBF3FF]/70 text-[#102A43] hover:border-[#2563EB] hover:text-[#2563EB] transition-colors"
             >
-              <User strokeWidth={1.85} className="h-4 w-4" aria-hidden="true" />
+              <User strokeWidth={1.85} className="h-[18px] w-[18px]" aria-hidden="true" />
             </Link>
             <Link
               to="/admin"
-              className="hidden md:inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:border-blue-300 hover:text-[#2563EB] transition-colors whitespace-nowrap"
+              className="hidden md:inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE7F5] bg-white px-3.5 text-xs font-semibold text-[#102A43] hover:border-[#2563EB] hover:text-[#2563EB] transition-colors whitespace-nowrap"
             >
               <Shield className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
               <span>{t.nav.adminPreview}</span>
@@ -506,8 +546,8 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
       </header>
 
       {/* Tablet-only Horizontal Workspace Sub-Nav (md to lg) */}
-      <div className="hidden md:block lg:hidden border-b border-slate-200/80 bg-white px-6 py-2">
-        <nav className="flex items-center gap-2 overflow-x-auto" aria-label="Tablet workspace navigation">
+      <div className="hidden md:block lg:hidden border-b border-[#DCE7F5] bg-white px-6 py-2">
+        <nav className="flex items-center gap-2 overflow-x-auto no-scrollbar" aria-label="Tablet workspace navigation">
           {sidebarItems.map((item) => {
             const Icon = item.icon;
             const active =
@@ -518,10 +558,10 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
               <Link
                 key={item.to}
                 to={item.to}
-                className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                   active
-                    ? 'bg-[#0F172A] text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F172A]'
+                    ? 'bg-[#2563EB] text-white shadow-xs'
+                    : 'text-[#334E68] hover:bg-[#EBF3FF] hover:text-[#102A43]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -534,7 +574,7 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
 
       <div className="mx-auto flex w-full max-w-7xl flex-1">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-slate-200/80 bg-white px-3 py-5">
+        <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-[#DCE7F5] bg-white px-3 py-5">
           <nav className="space-y-1" aria-label="Customer workspace navigation">
             {sidebarItems.map((item) => {
               const Icon = item.icon;
@@ -548,8 +588,8 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
                   to={item.to}
                   className={`flex min-h-[42px] items-center justify-between rounded-xl px-3 text-sm font-medium transition-all ${
                     active
-                      ? 'bg-gradient-to-r from-[#0F172A] to-[#1E3A8A] text-white shadow-sm'
-                      : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F172A]'
+                      ? 'bg-[#102A43] text-white shadow-xs'
+                      : 'text-[#334E68] hover:bg-[#EBF3FF]/70 hover:text-[#102A43]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -558,8 +598,8 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
                   </span>
                   {item.to === '/notifications' && unreadCount > 0 && (
                     <span
-                      className={`text-xs font-semibold tabular-nums ${
-                        active ? 'text-amber-300' : 'text-[#2563EB]'
+                      className={`text-xs font-bold tabular-nums ${
+                        active ? 'text-[#F4A340]' : 'text-[#2563EB]'
                       }`}
                     >
                       {unreadCount}
@@ -570,11 +610,8 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
             })}
           </nav>
 
-          <div className="mt-auto pt-6 border-t border-slate-100 space-y-2.5 px-2">
+          <div className="mt-auto pt-6 border-t border-slate-100 px-2">
             <PWAInstallButton />
-            <p className="text-[11px] leading-relaxed text-slate-500">
-              {t.brand.privateDisclosureShort}
-            </p>
           </div>
         </aside>
 
@@ -605,8 +642,6 @@ export const AdminLayout: React.FC<{
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A] pb-20 md:pb-0">
-      <MockPreviewBar />
-
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-[#090D16]/95 backdrop-blur-md text-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-2 min-w-0">
@@ -621,7 +656,7 @@ export const AdminLayout: React.FC<{
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <LanguageSwitcher compact />
+            <LanguageSwitcher compact dark />
             <Link
               to="/dashboard"
               className="rounded-lg border border-white/15 bg-white/10 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors whitespace-nowrap"

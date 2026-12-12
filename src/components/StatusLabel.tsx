@@ -25,6 +25,13 @@ export const StatusLabel: React.FC<StatusLabelProps> = ({status}) => {
           <span>{status}</span>
         </span>
       );
+    case 'Pending':
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 whitespace-nowrap">
+          <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{status}</span>
+        </span>
+      );
     case 'External Processing':
       return (
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#132F57] whitespace-nowrap">

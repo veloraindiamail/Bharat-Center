@@ -6,10 +6,11 @@
 import React, {useEffect} from 'react';
 import {BrowserRouter, Link, Route, Routes, useLocation} from 'react-router-dom';
 import {LocalizationProvider} from './i18n/LocalizationContext';
-import {PreviewStateProvider} from './context/PreviewStateContext';
+import {PreviewStateProvider, usePreviewState} from './context/PreviewStateContext';
 import {CustomerLayout, PublicLayout} from './components/LayoutShells';
 import {HomePage} from './pages/HomePage';
 import {CategoryDetailPage, ServiceDetailPage, ServicesDirectoryPage} from './pages/ServicesPages';
+import {ServiceApplyPage} from './pages/ServiceApplyPage';
 import {FaqsPage, HowItWorksPage, LegalPage, SupportPage} from './pages/InfoAndLegalPages';
 import {ForgotPasswordPage, LoginPage, OtpVerifyPage, SignupPage} from './pages/AuthPages';
 import {
@@ -26,11 +27,37 @@ import {
 } from './pages/CustomerVaultAndSettingsPages';
 import {AdminDashboardPage} from './pages/AdminDashboardPage';
 
+const AUTH_OR_ADMIN_PREFIXES = [
+  '/login',
+  '/signup',
+  '/verify-otp',
+  '/forgot-password',
+  '/reset-password',
+  '/admin',
+];
+
 const ScrollToTop: React.FC = () => {
-  const {pathname} = useLocation();
+  const {pathname, search, hash} = useLocation();
+  const {setReturnPage} = usePreviewState();
+
   useEffect(() => {
+    const isAuthOrAdmin = AUTH_OR_ADMIN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+    if (!isAuthOrAdmin) {
+      setReturnPage(`${pathname}${search}${hash}`);
+    }
+  }, [pathname, search, hash, setReturnPage]);
+
+  useEffect(() => {
+    if (hash) {
+      const targetId = hash.replace('#', '');
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({behavior: 'smooth', block: 'start'});
+        return;
+      }
+    }
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, hash]);
   return null;
 };
 
@@ -108,6 +135,7 @@ export default function App() {
               <Route path="/services" element={<PublicLayout><ServicesDirectoryPage /></PublicLayout>} />
               <Route path="/services/:categorySlug" element={<PublicLayout><CategoryDetailPage /></PublicLayout>} />
               <Route path="/services/:categorySlug/:serviceSlug" element={<PublicLayout><ServiceDetailPage /></PublicLayout>} />
+              <Route path="/services/:categorySlug/:serviceSlug/apply" element={<PublicLayout><ServiceApplyPage /></PublicLayout>} />
               <Route path="/how-it-works" element={<PublicLayout><HowItWorksPage /></PublicLayout>} />
               <Route path="/faqs" element={<PublicLayout><FaqsPage /></PublicLayout>} />
               <Route path="/support" element={<PublicLayout><SupportPage /></PublicLayout>} />

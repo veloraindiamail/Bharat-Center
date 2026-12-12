@@ -1,13 +1,216 @@
-import React, {createContext, useContext, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
+import {onAuthStateChanged, signOut, type User} from 'firebase/auth';
+import {auth} from '../firebase';
+import {
+  ADMIN_LOGIN_TIME_KEY,
+  checkAdminSessionOnInitialLoad,
+  isAuthorizedAdmin,
+} from '../components/AdminAuthGate';
 import type {SubServiceOption} from '../data/mockCatalogue';
 import {
   MOCK_NOTIFICATIONS,
   MOCK_SAVED_DOCUMENTS,
+  type CustomerUserProfile,
   type MockNotification,
+  type MockParentOrder,
   type MockSavedDocument,
+  type OrderStatus,
+  type SupportCallbackRequest,
 } from '../data/mockPreviewData';
+import {
+  ORDERS_STORAGE_KEY,
+  applyChildStatusTransition,
+  buildParentOrderFromCheckout,
+  formatOrderTimestamp,
+  formatShortTimelineTimestamp,
+  loadOrders,
+  loadPendingDraft,
+  saveOrders,
+  savePendingDraft,
+  type CreatePaidOrderInput,
+  type PendingApplicationDraft,
+} from '../data/orderRepository';
+import {
+  DEFAULT_SUPPORT_REQUESTS,
+  createOrderInFirestore,
+  createSupportRequestInFirestore,
+  getUserProfileFromFirestore,
+  saveUserProfileToFirestore,
+  subscribeToFirestoreOrders,
+  subscribeToFirestoreUsers,
+  subscribeToSupportRequests,
+  updateOrderInFirestore,
+  updateSupportRequestResolvedInFirestore,
+} from '../data/firestoreService';
+
+const SUPPORT_CACHE_KEY = 'bharat_center_support_requests_v1';
+const PENDING_SERVICE_STORAGE_KEY = 'bharat_center_pending_service_v1';
+const RETURN_PAGE_STORAGE_KEY = 'bharat_center_return_page_v1';
+const CUSTOMER_PROFILE_CACHE_KEY = 'bharat_center_customer_profile_v1';
+
+export interface PendingServiceToApply {
+  categorySlug: string;
+  serviceSlug: string;
+  serviceName: string;
+  applyPath: string;
+}
+
+function loadReturnPage(): string {
+  if (typeof window === 'undefined') return '/';
+  try {
+    const raw = window.sessionStorage.getItem(RETURN_PAGE_STORAGE_KEY);
+    if (!raw || !raw.startsWith('/')) return '/';
+    return raw;
+  } catch {
+    return '/';
+  }
+}
+
+function saveReturnPage(path: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = path && path.startsWith('/') ? path : '/';
+    window.sessionStorage.setItem(RETURN_PAGE_STORAGE_KEY, clean);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadPendingServiceToApply(): PendingServiceToApply | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_SERVICE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingServiceToApply;
+    if (parsed && parsed.applyPath && parsed.serviceName) return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function savePendingServiceToApply(pending: PendingServiceToApply | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!pending) {
+      window.sessionStorage.removeItem(PENDING_SERVICE_STORAGE_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(PENDING_SERVICE_STORAGE_KEY, JSON.stringify(pending));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadCachedCustomerProfile(uid: string): CustomerUserProfile | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CUSTOMER_PROFILE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CustomerUserProfile;
+    if (parsed && parsed.uid === uid) return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedCustomerProfile(profile: CustomerUserProfile | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!profile) {
+      window.localStorage.removeItem(CUSTOMER_PROFILE_CACHE_KEY);
+      return;
+    }
+    window.localStorage.setItem(CUSTOMER_PROFILE_CACHE_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadCachedSupportRequests(): SupportCallbackRequest[] {
+  if (typeof window === 'undefined') return DEFAULT_SUPPORT_REQUESTS;
+  try {
+    const raw = window.localStorage.getItem(SUPPORT_CACHE_KEY);
+    if (!raw) return DEFAULT_SUPPORT_REQUESTS;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed as SupportCallbackRequest[];
+    }
+    return DEFAULT_SUPPORT_REQUESTS;
+  } catch {
+    return DEFAULT_SUPPORT_REQUESTS;
+  }
+}
+
+function saveCachedSupportRequests(items: SupportCallbackRequest[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SUPPORT_CACHE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function isSyntheticMobileEmail(email?: string | null): boolean {
+  if (!email) return true;
+  const lower = email.toLowerCase();
+  return lower.endsWith('@bharatcenter.in') || lower.endsWith('@mobile.bharatcenter.in');
+}
+
+export function isCustomerProfileComplete(
+  user: User | null,
+  profile: CustomerUserProfile | null
+): boolean {
+  if (!user) return false;
+  if (isAuthorizedAdmin(user)) return true;
+  return Boolean(
+    profile &&
+      profile.mobile.replace(/\D/g, '').length >= 10 &&
+      profile.state.trim().length > 0 &&
+      profile.district.trim().length > 0
+  );
+}
 
 interface PreviewStateContextValue {
+  authUser: User | null;
+  authInitialized: boolean;
+  customerProfile: CustomerUserProfile | null;
+  profileLoading: boolean;
+  isProfileComplete: boolean;
+  saveCustomerProfile: (
+    input: Omit<CustomerUserProfile, 'uid'>,
+    isNewUser?: boolean,
+    explicitUser?: User | null
+  ) => Promise<CustomerUserProfile | null>;
+  syncCustomerProfile: (user: User) => Promise<CustomerUserProfile | null>;
+  logoutCustomer: () => Promise<void>;
+  pendingServiceToApply: PendingServiceToApply | null;
+  setPendingServiceToApply: (pending: PendingServiceToApply | null) => void;
+  returnPage: string;
+  setReturnPage: (path: string) => void;
+  registeredUsers: CustomerUserProfile[];
+  orders: MockParentOrder[];
+  placePaidOrder: (input: Omit<CreatePaidOrderInput, 'basketServices'>) => MockParentOrder;
+  updateChildOrderStatus: (
+    parentOrderId: string,
+    childOrderId: string,
+    nextStatus: OrderStatus
+  ) => void;
+  refreshOrdersFromStorage: () => void;
+  supportRequests: SupportCallbackRequest[];
+  submitSupportRequest: (input: {
+    customerName?: string;
+    mobile?: string;
+    orderRef: string;
+    serviceLabel: string;
+    queryNote: string;
+  }) => void;
+  toggleSupportRequestResolved: (ticketId: string) => void;
+  firestoreNotice: string | null;
+  clearFirestoreNotice: () => void;
+  pendingApplicationDraft: PendingApplicationDraft | null;
+  setPendingApplicationDraft: (draft: PendingApplicationDraft | null) => void;
   basket: SubServiceOption[];
   addToBasket: (service: SubServiceOption) => void;
   removeFromBasket: (serviceId: string) => void;
@@ -29,12 +232,497 @@ interface PreviewStateContextValue {
 const PreviewStateContext = createContext<PreviewStateContextValue | null>(null);
 
 export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
+  const [authUser, setAuthUser] = useState<User | null>(() => auth.currentUser);
+  const [authInitialized, setAuthInitialized] = useState<boolean>(false);
+  const [customerProfile, setCustomerProfile] = useState<CustomerUserProfile | null>(() =>
+    auth.currentUser ? loadCachedCustomerProfile(auth.currentUser.uid) : null
+  );
+  const [profileLoading, setProfileLoading] = useState<boolean>(false);
+  const [pendingServiceToApply, setPendingServiceState] = useState<PendingServiceToApply | null>(
+    () => loadPendingServiceToApply()
+  );
+  const [returnPage, setReturnPageState] = useState<string>(() => loadReturnPage());
+  const [registeredUsers, setRegisteredUsers] = useState<CustomerUserProfile[]>([]);
+
+  const [orders, setOrders] = useState<MockParentOrder[]>(() => loadOrders());
+  const [supportRequests, setSupportRequests] = useState<SupportCallbackRequest[]>(() =>
+    loadCachedSupportRequests()
+  );
+  const [firestoreNotice, setFirestoreNotice] = useState<string | null>(null);
+  const [pendingApplicationDraft, setPendingDraftState] = useState<PendingApplicationDraft | null>(
+    () => loadPendingDraft()
+  );
   const [basket, setBasket] = useState<SubServiceOption[]>([]);
   const [notifications, setNotifications] = useState<MockNotification[]>(MOCK_NOTIFICATIONS);
   const [documents, setDocuments] = useState<MockSavedDocument[]>(MOCK_SAVED_DOCUMENTS);
   // Strictly unchecked by default per Addendum A5
   const [whatsappConsent, setWhatsappConsent] = useState<boolean>(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(false);
+
+  const ordersRef = useRef<MockParentOrder[]>(orders);
+  ordersRef.current = orders;
+
+  const supportRequestsRef = useRef<SupportCallbackRequest[]>(supportRequests);
+  supportRequestsRef.current = supportRequests;
+
+  const authUserRef = useRef<User | null>(authUser);
+  authUserRef.current = authUser;
+
+  const customerProfileRef = useRef<CustomerUserProfile | null>(customerProfile);
+  customerProfileRef.current = customerProfile;
+
+  const clearFirestoreNotice = useCallback(() => setFirestoreNotice(null), []);
+
+  const setPendingServiceToApply = useCallback((pending: PendingServiceToApply | null) => {
+    setPendingServiceState(pending);
+    savePendingServiceToApply(pending);
+  }, []);
+
+  const setReturnPage = useCallback((path: string) => {
+    const clean = path && path.startsWith('/') ? path : '/';
+    setReturnPageState(clean);
+    saveReturnPage(clean);
+  }, []);
+
+  const reportFirestoreError = useCallback((action: string, error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`[Bharat Center Firestore] ${action} failed:`, message);
+    // Only surface sync toast to authenticated Admin sessions; keep customer flow silent and smooth
+    if (isAuthorizedAdmin(authUserRef.current)) {
+      setFirestoreNotice(
+        `Cloud sync notice (${action}): Saved locally; check Firestore security rules if cloud sync is blocked.`
+      );
+    }
+  }, []);
+
+  const syncCustomerProfile = useCallback(async (user: User): Promise<CustomerUserProfile | null> => {
+    setAuthUser(user);
+    setProfileLoading(true);
+    try {
+      const cached = loadCachedCustomerProfile(user.uid);
+      if (cached) {
+        setCustomerProfile(cached);
+        setWhatsappConsent(cached.whatsappOptIn);
+      }
+
+      const remote = await getUserProfileFromFirestore(user.uid);
+      if (remote) {
+        setCustomerProfile(remote);
+        saveCachedCustomerProfile(remote);
+        setWhatsappConsent(remote.whatsappOptIn);
+        return remote;
+      }
+
+      if (cached) {
+        return cached;
+      }
+
+      // If Firestore read is restricted on a new browser for a mobile-registered account,
+      // hydrate the known mobile & displayName from Firebase Auth so login proceeds smoothly.
+      if (user.email && isSyntheticMobileEmail(user.email)) {
+        const extractedMobile = user.email.split('@')[0]?.replace(/\D/g, '').slice(-10) ?? '';
+        if (extractedMobile.length === 10) {
+          const fallbackMobileProfile: CustomerUserProfile = {
+            uid: user.uid,
+            fullName: user.displayName || 'Bharat Center Customer',
+            mobile: extractedMobile,
+            state: 'India',
+            district: 'Registered',
+            whatsappOptIn: false,
+            authProvider: 'mobile',
+          };
+          setCustomerProfile(fallbackMobileProfile);
+          saveCachedCustomerProfile(fallbackMobileProfile);
+          return fallbackMobileProfile;
+        }
+      }
+
+      return null;
+    } finally {
+      setProfileLoading(false);
+    }
+  }, []);
+
+  const saveCustomerProfile = useCallback(
+    async (
+      input: Omit<CustomerUserProfile, 'uid'>,
+      isNewUser = false,
+      explicitUser?: User | null
+    ): Promise<CustomerUserProfile | null> => {
+      const targetUser = explicitUser ?? auth.currentUser ?? authUserRef.current;
+      if (!targetUser) return null;
+
+      setAuthUser(targetUser);
+
+      const existing = customerProfileRef.current;
+      const nowLabel = existing?.createdAtLabel || formatOrderTimestamp(new Date());
+      const nowMs = existing?.createdAtMs || Date.now();
+
+      const realEmail =
+        input.email?.trim() && !isSyntheticMobileEmail(input.email)
+          ? input.email.trim()
+          : targetUser.email && !isSyntheticMobileEmail(targetUser.email)
+            ? targetUser.email
+            : undefined;
+
+      const mergedProfile: CustomerUserProfile = {
+        uid: targetUser.uid,
+        fullName: input.fullName.trim() || targetUser.displayName || 'Bharat Center Customer',
+        mobile: input.mobile.trim(),
+        email: realEmail,
+        photoURL: input.photoURL || targetUser.photoURL || undefined,
+        state: input.state.trim(),
+        district: input.district.trim(),
+        whatsappOptIn: Boolean(input.whatsappOptIn),
+        authProvider: input.authProvider,
+        createdAtLabel: input.createdAtLabel || nowLabel,
+        createdAtMs: input.createdAtMs || nowMs,
+      };
+
+      setCustomerProfile(mergedProfile);
+      saveCachedCustomerProfile(mergedProfile);
+      setWhatsappConsent(mergedProfile.whatsappOptIn);
+
+      try {
+        await saveUserProfileToFirestore(targetUser.uid, mergedProfile, isNewUser);
+      } catch (err) {
+        console.warn('[Bharat Center Firestore] User profile write notice:', err);
+      }
+
+      return mergedProfile;
+    },
+    []
+  );
+
+  const logoutCustomer = useCallback(async () => {
+    try {
+      if (isAuthorizedAdmin(auth.currentUser)) {
+        try {
+          window.localStorage.removeItem(ADMIN_LOGIN_TIME_KEY);
+        } catch {
+          // Ignore storage error
+        }
+      }
+      await signOut(auth);
+      setAuthUser(null);
+      setCustomerProfile(null);
+      saveCachedCustomerProfile(null);
+    } catch (err) {
+      console.warn('[Bharat Center Auth] Customer logout error:', err);
+    }
+  }, []);
+
+  // Track Firebase Auth session & run the one-time 24-hour check ONLY for authorized admin on initial app load
+  useEffect(() => {
+    let active = true;
+    const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
+      const expiredOnOpen = await checkAdminSessionOnInitialLoad(currentUser);
+      if (!active) return;
+
+      if (expiredOnOpen || !currentUser) {
+        setAuthUser(null);
+        setCustomerProfile(null);
+        setAuthInitialized(true);
+        return;
+      }
+
+      setAuthUser(currentUser);
+      setAuthInitialized(true);
+
+      if (!isAuthorizedAdmin(currentUser)) {
+        void syncCustomerProfile(currentUser);
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribeAuth();
+    };
+  }, [syncCustomerProfile]);
+
+  // Real-time Firestore listeners (automatically re-subscribe when Admin authenticates;
+  // gracefully fall back to localStorage cached orders on permission-denied for customers)
+  useEffect(() => {
+    const unsubscribeOrders = subscribeToFirestoreOrders(
+      (liveOrders) => {
+        setOrders(liveOrders);
+        saveOrders(liveOrders);
+      },
+      () => {
+        // Graceful fallback to locally cached orders without crashing or showing error banners
+        setOrders((prev) => (prev.length > 0 ? prev : loadOrders()));
+      }
+    );
+
+    const unsubscribeSupport = subscribeToSupportRequests(
+      (liveRequests) => {
+        setSupportRequests(liveRequests);
+        saveCachedSupportRequests(liveRequests);
+      },
+      () => {
+        setSupportRequests((prev) => (prev.length > 0 ? prev : loadCachedSupportRequests()));
+      }
+    );
+
+    let unsubscribeUsers: (() => void) | null = null;
+    if (isAuthorizedAdmin(authUser)) {
+      unsubscribeUsers = subscribeToFirestoreUsers(
+        (liveUsers) => {
+          setRegisteredUsers(liveUsers);
+        },
+        () => {
+          // Silently ignore permission errors if rules haven't been updated yet
+        }
+      );
+    } else {
+      setRegisteredUsers([]);
+    }
+
+    return () => {
+      unsubscribeOrders();
+      unsubscribeSupport();
+      unsubscribeUsers?.();
+    };
+  }, [authUser]);
+
+  const refreshOrdersFromStorage = useCallback(() => {
+    setOrders(loadOrders());
+  }, []);
+
+  // Cross-tab fallback sync
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === ORDERS_STORAGE_KEY) {
+        setOrders(loadOrders());
+      } else if (e.key === SUPPORT_CACHE_KEY) {
+        setSupportRequests(loadCachedSupportRequests());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const setPendingApplicationDraft = useCallback((draft: PendingApplicationDraft | null) => {
+    setPendingDraftState(draft);
+    savePendingDraft(draft);
+  }, []);
+
+  const placePaidOrder = useCallback(
+    (input: Omit<CreatePaidOrderInput, 'basketServices'>): MockParentOrder => {
+      const currentOrders = ordersRef.current;
+      const activeUser = auth.currentUser ?? authUserRef.current;
+      const activeProfile = customerProfileRef.current;
+
+      const resolvedMobile =
+        input.applicantMobile?.trim() || activeProfile?.mobile || '+91 98XXXXXX10';
+      const resolvedName =
+        input.customerName?.trim() ||
+        activeProfile?.fullName ||
+        activeUser?.displayName ||
+        'Aarav Sharma';
+      const resolvedEmail =
+        input.customerEmail?.trim() ||
+        (activeProfile?.email && !isSyntheticMobileEmail(activeProfile.email)
+          ? activeProfile.email
+          : undefined) ||
+        (activeUser?.email && !isSyntheticMobileEmail(activeUser.email)
+          ? activeUser.email
+          : undefined);
+
+      const newOrder: MockParentOrder = {
+        ...buildParentOrderFromCheckout(currentOrders, {
+          ...input,
+          applicantMobile: resolvedMobile,
+          userId: input.userId ?? activeUser?.uid,
+          customerName: resolvedName,
+          customerEmail: resolvedEmail,
+          customerState: input.customerState ?? activeProfile?.state ?? 'Uttar Pradesh',
+          customerDistrict: input.customerDistrict ?? activeProfile?.district ?? 'Lucknow',
+          basketServices: basket,
+        }),
+        createdAtMs: Date.now(),
+      };
+
+      // Optimistic local state update so receipt & My Orders respond immediately
+      const updatedOrders = [newOrder, ...currentOrders];
+      saveOrders(updatedOrders);
+      setOrders(updatedOrders);
+
+      // Persist live to Cloud Firestore `orders` collection
+      void createOrderInFirestore(newOrder)
+        .then((firestoreDocId) => {
+          setOrders((prev) => {
+            const attached = prev.map((o) =>
+              o.id === newOrder.id ? {...o, firestoreDocId} : o
+            );
+            saveOrders(attached);
+            return attached;
+          });
+        })
+        .catch((err) => {
+          reportFirestoreError('saving order', err);
+        });
+
+      // Add uploaded docs to the customer's Documents Vault for visibility
+      const newlyUploadedDocs: MockSavedDocument[] = newOrder.children.flatMap((child) =>
+        (child.uploadedDocuments ?? []).map((doc) => ({
+          id: `doc-${child.id}-${doc.id}`,
+          label: doc.fileName,
+          type: doc.slotLabel.replace(/^Upload\s+/i, ''),
+          mime: doc.mimeType ?? 'application/octet-stream',
+          sizeLabel: doc.sizeLabel,
+          uploadedAt: newOrder.createdAt.split(',')[0] ?? 'Today',
+          linkedOrderIds: [child.id],
+        }))
+      );
+      if (newlyUploadedDocs.length > 0) {
+        setDocuments((prev) => [...newlyUploadedDocs, ...prev]);
+      }
+
+      // Push live confirmation notification
+      const firstChild = newOrder.children[0];
+      const serviceSummary =
+        newOrder.children.length === 1
+          ? firstChild.serviceTitle.en
+          : `${newOrder.children.length} services`;
+
+      const paymentNotif: MockNotification = {
+        id: `notif-pay-${newOrder.id}`,
+        type: 'payment',
+        title: {
+          en: `Payment Verified · ${newOrder.id}`,
+          hi: `भुगतान सत्यापित · ${newOrder.id}`,
+        },
+        body: {
+          en: `₹${newOrder.totalSnapshotInr} received via ${newOrder.paymentProvider} for ${serviceSummary}. Our team will begin processing shortly.`,
+          hi: `${serviceSummary} के लिए ${newOrder.paymentProvider} से ₹${newOrder.totalSnapshotInr} प्राप्त हुए। हमारी टीम जल्द कार्य शुरू करेगी।`,
+        },
+        timestamp: formatShortTimelineTimestamp(),
+        orderLink: firstChild ? `/orders/${newOrder.id}/service/${firstChild.id}` : `/orders/${newOrder.id}`,
+        read: false,
+      };
+      setNotifications((prev) => [paymentNotif, ...prev]);
+
+      // Clear checkout state after order creation
+      setBasket([]);
+      setPendingDraftState(null);
+      savePendingDraft(null);
+
+      return newOrder;
+    },
+    [basket, reportFirestoreError]
+  );
+
+  const updateChildOrderStatus = useCallback(
+    (parentOrderId: string, childOrderId: string, nextStatus: OrderStatus) => {
+      const updated = applyChildStatusTransition(
+        ordersRef.current,
+        parentOrderId,
+        childOrderId,
+        nextStatus
+      );
+      saveOrders(updated);
+      setOrders(updated);
+
+      const updatedParent = updated.find((p) => p.id === parentOrderId);
+      if (updatedParent) {
+        void updateOrderInFirestore(updatedParent).catch((err) => {
+          reportFirestoreError('updating order status', err);
+        });
+      }
+
+      const statusNotif: MockNotification = {
+        id: `notif-status-${childOrderId}-${Date.now()}`,
+        type: nextStatus === 'Completed' ? 'output' : 'status',
+        title: {
+          en: `${childOrderId} updated to ${nextStatus}`,
+          hi: `${childOrderId} की स्थिति अब ${nextStatus} है`,
+        },
+        body: {
+          en:
+            nextStatus === 'Completed'
+              ? 'Your application is completed and ready for download inside My Orders.'
+              : `Bharat Center team updated your application status to ${nextStatus}.`,
+          hi:
+            nextStatus === 'Completed'
+              ? 'आपका आवेदन पूर्ण हो गया है और डाउनलोड के लिए तैयार है।'
+              : `भारत सेंटर टीम ने आपके आवेदन की स्थिति ${nextStatus} कर दी है।`,
+        },
+        timestamp: formatShortTimelineTimestamp(),
+        orderLink: `/orders/${parentOrderId}/service/${childOrderId}`,
+        read: false,
+      };
+      setNotifications((prev) => [statusNotif, ...prev]);
+    },
+    [reportFirestoreError]
+  );
+
+  const submitSupportRequest = useCallback(
+    (input: {
+      customerName?: string;
+      mobile?: string;
+      orderRef: string;
+      serviceLabel: string;
+      queryNote: string;
+    }) => {
+      const activeProfile = customerProfileRef.current;
+      const customerName = input.customerName?.trim() || activeProfile?.fullName || 'Aarav Sharma';
+      const mobile = input.mobile?.trim() || activeProfile?.mobile || '+91 98765 43210';
+      const orderRef = input.orderRef.trim() || 'General';
+      const serviceLabel = input.serviceLabel.trim() || 'Customer Support';
+      const queryNote = input.queryNote.trim();
+      if (!queryNote) return;
+
+      const optimisticTicket: SupportCallbackRequest = {
+        id: `sup-${Date.now().toString().slice(-5)}`,
+        customerName,
+        mobile,
+        orderRef,
+        serviceLabel,
+        queryNote,
+        timeLabel: 'Just now',
+        createdAtMs: Date.now(),
+        resolved: false,
+      };
+
+      setSupportRequests((prev) => {
+        const next = [optimisticTicket, ...prev];
+        saveCachedSupportRequests(next);
+        return next;
+      });
+
+      void createSupportRequestInFirestore({
+        customerName,
+        mobile,
+        orderRef,
+        serviceLabel,
+        queryNote,
+      }).catch((err) => {
+        reportFirestoreError('saving support request', err);
+      });
+    },
+    [reportFirestoreError]
+  );
+
+  const toggleSupportRequestResolved = useCallback(
+    (ticketId: string) => {
+      const target = supportRequestsRef.current.find((r) => r.id === ticketId);
+      if (!target) return;
+      const nextResolved = !target.resolved;
+
+      setSupportRequests((prev) => {
+        const next = prev.map((item) =>
+          item.id === ticketId ? {...item, resolved: nextResolved} : item
+        );
+        saveCachedSupportRequests(next);
+        return next;
+      });
+
+      void updateSupportRequestResolvedInFirestore(target, nextResolved).catch((err) => {
+        reportFirestoreError('updating support ticket', err);
+      });
+    },
+    [reportFirestoreError]
+  );
 
   const addToBasket = (service: SubServiceOption) => {
     setBasket((prev) => (prev.some((item) => item.id === service.id) ? prev : [...prev, service]));
@@ -68,9 +756,35 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
     setDocuments((prev) => prev.filter((doc) => doc.id !== id));
   };
 
+  const isProfileComplete = isCustomerProfileComplete(authUser, customerProfile);
+
   return (
     <PreviewStateContext.Provider
       value={{
+        authUser,
+        authInitialized,
+        customerProfile,
+        profileLoading,
+        isProfileComplete,
+        saveCustomerProfile,
+        syncCustomerProfile,
+        logoutCustomer,
+        pendingServiceToApply,
+        setPendingServiceToApply,
+        returnPage,
+        setReturnPage,
+        registeredUsers,
+        orders,
+        placePaidOrder,
+        updateChildOrderStatus,
+        refreshOrdersFromStorage,
+        supportRequests,
+        submitSupportRequest,
+        toggleSupportRequestResolved,
+        firestoreNotice,
+        clearFirestoreNotice,
+        pendingApplicationDraft,
+        setPendingApplicationDraft,
         basket,
         addToBasket,
         removeFromBasket,

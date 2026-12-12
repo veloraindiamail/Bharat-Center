@@ -1,6 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {ArrowUpRight, BarChart3, CheckCircle2, MapPin, TrendingUp} from 'lucide-react';
 import type {CategorySlug} from '../data/mockCatalogue';
+import type {MockParentOrder} from '../data/mockPreviewData';
 import {ServiceCategoryIcon} from './ServiceCategoryIcon';
 
 type AnalyticsRange = '7d' | '1m';
@@ -164,11 +165,62 @@ function buildSmoothPath(coords: Array<{x: number; y: number}>): string {
   return d;
 }
 
-export const AdminAnalyticsSection: React.FC = () => {
+interface AdminAnalyticsSectionProps {
+  orders?: MockParentOrder[];
+}
+
+export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({orders = []}) => {
   const [range, setRange] = useState<AnalyticsRange>('7d');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  const data = ANALYTICS_DATA[range];
+  const data = useMemo<RangeAnalyticsDataset>(() => {
+    const base = ANALYTICS_DATA[range];
+    // Fold newly created live orders (beyond baseline ORD-1001 & ORD-1002) into live analytics
+    const newOrders = orders.filter((o) => o.id !== 'ORD-1001' && o.id !== 'ORD-1002');
+    if (newOrders.length === 0) return base;
+
+    const addedRevenue = newOrders.reduce((sum, o) => sum + o.totalSnapshotInr, 0);
+    const addedChildren = newOrders.flatMap((o) => o.children);
+    const addedOrderCount = addedChildren.length;
+
+    const points = base.points.map((pt, idx) =>
+      idx === base.points.length - 1
+        ? {
+            ...pt,
+            label: range === '7d' ? 'Today' : pt.label,
+            fullLabel: range === '7d' ? 'Today (Live)' : `${pt.fullLabel} + Live`,
+            orders: pt.orders + addedOrderCount,
+            revenueInr: pt.revenueInr + addedRevenue,
+          }
+        : pt
+    );
+
+    const serviceMix = base.serviceMix
+      .map((item) => {
+        const matching = addedChildren.filter((c) => c.categorySlug === item.slug);
+        if (matching.length === 0) return item;
+        const extraRev = matching.reduce((sum, c) => sum + c.feeSnapshotInr, 0);
+        return {
+          ...item,
+          orders: item.orders + matching.length,
+          revenueInr: item.revenueInr + extraRev,
+        };
+      })
+      .sort((a, b) => b.revenueInr - a.revenueInr);
+
+    const nextTotalRevenue = base.totalRevenueInr + addedRevenue;
+    const nextTotalOrders = base.totalOrders + addedOrderCount;
+    const avgOrderValueInr = Math.round(nextTotalRevenue / Math.max(1, nextTotalOrders));
+
+    return {
+      ...base,
+      totalRevenueInr: nextTotalRevenue,
+      totalOrders: nextTotalOrders,
+      avgOrderValueInr,
+      points,
+      serviceMix,
+    };
+  }, [range, orders]);
 
   // Chart geometry inside responsive SVG viewBox
   const chartGeom = useMemo(() => {
@@ -229,7 +281,7 @@ export const AdminAnalyticsSection: React.FC = () => {
               <h2 className="text-base font-bold text-[#0F172A]">Business & Revenue Growth</h2>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Order volume & assistance revenue (₹) trends · Sample Preview
+              Order volume & assistance revenue (₹) trends
             </p>
           </div>
 
@@ -472,7 +524,7 @@ export const AdminAnalyticsSection: React.FC = () => {
               <h2 className="text-base font-bold text-[#0F172A]">Service Performance & Revenue Mix</h2>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Share of orders & revenue across the 5 MVP services ({range === '7d' ? '7 Days' : '1 Month'})
+              Share of orders & revenue by service ({range === '7d' ? '7 Days' : '1 Month'})
             </p>
           </div>
         </div>

@@ -8,26 +8,49 @@ export const BrandMark: React.FC<{className?: string}> = ({className = 'h-9 w-9'
     className={className}
   >
     <defs>
-      <linearGradient id="bc-brand-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#0F172A" />
-        <stop offset="60%" stopColor="#1E3A8A" />
-        <stop offset="100%" stopColor="#2563EB" />
+      <linearGradient id="bc-brand-bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#1D4ED8" />
+        <stop offset="55%" stopColor="#0F3585" />
+        <stop offset="100%" stopColor="#0A2259" />
       </linearGradient>
-      <linearGradient id="bc-brand-ring" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
-        <stop offset="100%" stopColor="#93C5FD" stopOpacity="0.12" />
-      </linearGradient>
+      <clipPath id="bc-brand-clip">
+        <rect width="64" height="64" rx="16" />
+      </clipPath>
     </defs>
-    <rect width="64" height="64" rx="16" fill="url(#bc-brand-bg)" />
-    <rect x="6" y="6" width="52" height="52" rx="11" stroke="url(#bc-brand-ring)" strokeWidth="1.5" />
-    <path
-      d="M21 20H34C37.8 20 40.8 22.4 40.8 25.6C40.8 27.9 39.2 29.9 36.9 30.8C39.8 31.6 42 33.9 42 36.9C42 40.5 38.8 43.5 34.6 43.5H21V20Z"
-      stroke="#FFFFFF"
-      strokeWidth="3.4"
-      strokeLinejoin="round"
-    />
-    <path d="M21 31.3H34.5" stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" />
-    <circle cx="46.5" cy="18.5" r="3.6" fill="#F59E0B" />
-    <circle cx="46.5" cy="27" r="2.2" fill="#60A5FA" />
+
+    <g clipPath="url(#bc-brand-clip)">
+      {/* Deep royal blue rounded square background */}
+      <rect width="64" height="64" rx="16" fill="url(#bc-brand-bg)" />
+
+      {/* Subtle Indian Tricolour sweeping ribbon across the mark */}
+      <path
+        d="M-6 41C11 33 34 22 70 11L70 21C36 32 13 42 -6 49Z"
+        fill="#F5931E"
+      />
+      <path
+        d="M-6 49C13 42 36 32 70 21L70 29C36 40 13 49 -6 56Z"
+        fill="#FFFFFF"
+      />
+      <path
+        d="M-6 56C13 49 36 40 70 29L70 39C36 49 14 57 -6 64Z"
+        fill="#16A34A"
+      />
+
+      {/* Bold white geometric B emblem */}
+      <text
+        x="32"
+        y="46.5"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+        fontWeight="800"
+        fontSize="41"
+        style={{paintOrder: 'stroke', stroke: '#0D2554', strokeWidth: '4px', strokeLinejoin: 'round'}}
+      >
+        B
+      </text>
+    </g>
+
+    <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#FFFFFF" strokeOpacity="0.18" strokeWidth="1.5" />
   </svg>
 );

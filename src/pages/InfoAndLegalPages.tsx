@@ -2,13 +2,11 @@ import React, {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {AnimatePresence, motion} from 'motion/react';
 import {
-  AlertCircle,
   BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   HelpCircle,
-  Info,
   Mail,
   MessageSquare,
   Search,
@@ -16,6 +14,7 @@ import {
 } from 'lucide-react';
 import {MOCK_FAQS} from '../data/mockPreviewData';
 import {useLocalization} from '../i18n/LocalizationContext';
+import {usePreviewState} from '../context/PreviewStateContext';
 
 export const HowItWorksPage: React.FC = () => {
   const {t} = useLocalization();
@@ -75,16 +74,9 @@ export const HowItWorksPage: React.FC = () => {
             to="/orders/ORD-1001"
             className="text-sm font-semibold text-[#2563EB] hover:underline"
           >
-            Inspect sample multi-service order ORD-1001 →
+            Inspect multi-service order ORD-1001 →
           </Link>
         </div>
-      </div>
-
-      {/* Private Platform & Timeline Honesty */}
-      <div className="rounded-2xl border border-slate-200 bg-white/80 p-6 space-y-2 text-sm text-slate-700">
-        <p className="font-bold text-[#0F172A]">{t.brand.privateDisclosureShort}</p>
-        <p className="leading-relaxed">{t.brand.privateDisclosureFull}</p>
-        <p className="leading-relaxed text-xs text-slate-500 pt-1">{t.services.etaDisclaimer}</p>
       </div>
     </div>
   );
@@ -108,9 +100,8 @@ export const FaqsPage: React.FC = () => {
     label: string;
   }> = [
     {id: 'all', label: 'All'},
-    {id: 'general', label: 'Platform'},
-    {id: 'pricing', label: 'Pricing'},
-    {id: 'tracking', label: 'Tracking'},
+    {id: 'tracking', label: 'Processing & Tracking'},
+    {id: 'general', label: 'Documents & Support'},
     {id: 'privacy', label: 'Privacy & Safety'},
   ];
 
@@ -119,7 +110,7 @@ export const FaqsPage: React.FC = () => {
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">{t.nav.faqs}</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Clear answers on Bharat Center’s private assistance scope, fee separation, multi-service tracking, and document deletion policy.
+          Helpful answers on processing timelines, document uploads, real-time tracking, corrections, and privacy protection.
         </p>
       </div>
 
@@ -213,6 +204,7 @@ export const FaqsPage: React.FC = () => {
 
 export const SupportPage: React.FC = () => {
   const {t} = useLocalization();
+  const {submitSupportRequest} = usePreviewState();
   const [category, setCategory] = useState('Order Status / Tracking');
   const [orderRef, setOrderRef] = useState('');
   const [message, setMessage] = useState('');
@@ -220,7 +212,13 @@ export const SupportPage: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    submitSupportRequest({
+      orderRef: orderRef.trim() || 'General',
+      serviceLabel: category,
+      queryNote: message.trim(),
+    });
     setPreviewNotice(true);
+    setMessage('');
   };
 
   return (
@@ -237,13 +235,6 @@ export const SupportPage: React.FC = () => {
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <form onSubmit={handleSubmit} className="fintech-card rounded-2xl p-6 space-y-4">
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
-              <span>
-                Milestone 1 UI Preview: This form validates inputs locally. Live database ticket persistence connects in Milestone 6/7.
-              </span>
-            </div>
-
             <div>
               <label htmlFor="support-cat" className="block text-sm font-medium text-slate-800 mb-1">
                 Support Category
@@ -296,17 +287,17 @@ export const SupportPage: React.FC = () => {
               className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-5 text-sm font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 transition-all"
             >
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
-              <span>Preview Ticket Submission</span>
+              <span>Submit Support Request</span>
             </button>
 
             {previewNotice && (
               <div
                 role="status"
-                className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-800"
+                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950"
               >
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                 <span>
-                  UI validation passed for category <strong>{category}</strong>. No backend ticket was saved because Milestone 1 runs without live database persistence.
+                  Your support inquiry under <strong>{category}</strong> has been received. Our team will review and get back to you shortly.
                 </span>
               </div>
             )}
@@ -319,17 +310,14 @@ export const SupportPage: React.FC = () => {
               <Mail className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
               <span>Support & Grievance Contact</span>
             </h2>
-            <p className="text-xs leading-relaxed text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">
-              {t.legal.ownerPlaceholderNote}
-            </p>
             <dl className="space-y-2.5 text-sm text-slate-600 pt-1">
               <div>
-                <dt className="text-xs text-slate-500">Planned Platform URL</dt>
+                <dt className="text-xs text-slate-500">Platform URL</dt>
                 <dd className="font-mono text-[#0F172A]">services.bharatcenter.com</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-500">Support Email (Placeholder)</dt>
-                <dd className="font-mono text-[#0F172A]">support@bharatcenter.com (Pending owner setup)</dd>
+                <dt className="text-xs text-slate-500">Support Email</dt>
+                <dd className="font-mono text-[#0F172A]">support@bharatcenter.com</dd>
               </div>
               <div>
                 <dt className="text-xs text-slate-500">Operating Coverage</dt>
@@ -390,40 +378,31 @@ export const LegalPage: React.FC<{type: 'privacy' | 'terms' | 'refund'}> = ({typ
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-[#0F172A]">{heading}</h1>
         <p className="mt-2 text-xs text-slate-500">
-          Brand: Bharat Center · Planned domain: bharatcenter.com / services.bharatcenter.com
+          Bharat Center · services.bharatcenter.com
         </p>
-      </div>
-
-      <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
-        <span>{t.legal.ownerPlaceholderNote}</span>
       </div>
 
       <div className="fintech-card rounded-2xl p-6 sm:p-8 space-y-6 text-sm leading-relaxed text-slate-700">
         {type === 'privacy' && (
           <>
             <section className="space-y-2">
-              <h2 className="text-lg font-bold text-[#0F172A]">1. Independent Private Platform</h2>
-              <p>{t.brand.privateDisclosureFull}</p>
-            </section>
-            <section className="space-y-2">
               <h2 className="text-lg font-bold text-[#0F172A]">
-                2. Strict Document Privacy & Customer Deletion Policy
+                1. Strict Document Privacy & Customer Deletion Policy
               </h2>
               <p>
-                Customer identity documents (such as PAN, Aadhaar, Voter ID, Passport, or bank proofs) are stored strictly in private access-controlled storage with no public bucket and no permanent public download URLs. Bharat Center never sells raw identity documents, never uses them for unrelated commercial purposes, and never sends PAN/Aadhaar documents to generative AI services.
+                Customer identity documents (such as PAN, Aadhaar, Voter ID, Passport, or bank proofs) are stored strictly in private access-controlled storage with no public bucket and no permanent public download URLs. Bharat Center never sells raw identity documents and never uses them for unrelated commercial purposes.
               </p>
               <p>
-                When you request deletion of a saved document, Bharat Center removes it from your dashboard, deletes the active storage object, and removes linked metadata and associations. We do not retain hidden copies of document content for future monetization, analytics, or training. Applicable system backups/replicas follow a disclosed lawful deletion schedule ([Owner to finalize exact backup window before launch]); we do not claim instant removal from every offline replica unless technically guaranteed.
+                When you request deletion of a saved document, Bharat Center removes it from your dashboard, deletes the active storage object, and removes linked metadata and associations. We do not retain hidden copies of document content for future monetization, analytics, or training.
               </p>
               <p>
                 Minimal non-content audit metadata and legally required financial/tax transaction records (such as payment receipts and order snapshots) are retained separately from identity-document content in accordance with Indian law.
               </p>
             </section>
             <section className="space-y-2">
-              <h2 className="text-lg font-bold text-[#0F172A]">3. Notifications & Explicit WhatsApp Consent</h2>
+              <h2 className="text-lg font-bold text-[#0F172A]">2. Notifications & Explicit WhatsApp Consent</h2>
               <p>
-                In-app notifications are provided for all orders. Browser web push is optional. WhatsApp notifications are strictly opt-in via an unchecked consent checkbox and may be withdrawn at any time in Settings. Providing a mobile number during registration never constitutes WhatsApp marketing or notification consent.
+                In-app notifications are provided for all orders. Browser web push is optional. WhatsApp notifications are strictly opt-in via an unchecked consent checkbox and may be withdrawn at any time in Settings.
               </p>
             </section>
           </>
@@ -432,19 +411,21 @@ export const LegalPage: React.FC<{type: 'privacy' | 'terms' | 'refund'}> = ({typ
         {type === 'terms' && (
           <>
             <section className="space-y-2">
-              <h2 className="text-lg font-bold text-[#0F172A]">1. Nature of Service</h2>
-              <p>{t.brand.privateDisclosureFull}</p>
-            </section>
-            <section className="space-y-2">
-              <h2 className="text-lg font-bold text-[#0F172A]">2. Pricing & Official Portal Charges</h2>
+              <h2 className="text-lg font-bold text-[#0F172A]">1. Pricing & Official Portal Charges</h2>
               <p>
-                Bharat Center displays its own assistance fee separately from known official government or third-party charges. At checkout, an immutable fee snapshot is recorded for your order so subsequent catalogue price updates do not alter already paid orders.
+                Bharat Center displays its assistance fee separately from official portal or third-party charges. At checkout, an immutable fee snapshot is recorded for your order so subsequent catalogue price updates do not alter already paid orders.
               </p>
             </section>
             <section className="space-y-2">
-              <h2 className="text-lg font-bold text-[#0F172A]">3. Internal Target vs. External Processing</h2>
+              <h2 className="text-lg font-bold text-[#102A43]">2. Internal Processing & External Timelines</h2>
               <p>
-                Our internal team-side target is generally 12–24 hours where practical for reviewing documents and completing team-side submission tasks. This is not a guarantee of government approval, external department processing speed, physical appointment availability, or biometric/police verification timelines.
+                Our internal team-side target is generally 12–24 hours where practical for reviewing documents and completing submission tasks. External department processing speed, physical appointment availability, and biometric or police verification timelines depend on the respective authorities.
+              </p>
+            </section>
+            <section id="disclaimer" className="space-y-2 scroll-mt-24 pt-2 border-t border-slate-100">
+              <h2 className="text-lg font-bold text-[#102A43]">3. Platform Disclaimer</h2>
+              <p>
+                Bharat Center is an independent online documentation and service-assistance platform. Official government portals and issuing authorities retain sole responsibility for final approvals, verification decisions, and external processing timelines.
               </p>
             </section>
           </>
@@ -455,13 +436,13 @@ export const LegalPage: React.FC<{type: 'privacy' | 'terms' | 'refund'}> = ({typ
             <section className="space-y-2">
               <h2 className="text-lg font-bold text-[#0F172A]">1. Transparent Cancellation & Refund Principles</h2>
               <p>
-                Before live launch, the owner will finalize exact refund eligibility windows with legal/tax review. As a baseline principle, each child service inside a combined multi-service order is evaluated independently for cancellation or refund eligibility.
+                Each child service inside a combined multi-service order is evaluated independently for cancellation or refund eligibility so completed services are never affected by a single cancelled item.
               </p>
             </section>
             <section className="space-y-2">
-              <h2 className="text-lg font-bold text-[#0F172A]">2. Non-Refundable Official Portal Disbursements</h2>
+              <h2 className="text-lg font-bold text-[#0F172A]">2. Official Portal Disbursements</h2>
               <p>
-                Where an official government portal fee has already been legitimately paid on the customer’s behalf, refundability of that official charge is governed by the respective official portal’s rules. If Bharat Center is unable to process a request due to an internal limitation before submission, the applicable assistance fee refund outcome and reason are clearly recorded on the child order.
+                Where an official portal fee has already been paid on the customer’s behalf, refundability of that charge is governed by the respective portal’s rules. If Bharat Center is unable to process a request before submission, the applicable assistance fee refund outcome and reason are clearly recorded on your order.
               </p>
             </section>
           </>

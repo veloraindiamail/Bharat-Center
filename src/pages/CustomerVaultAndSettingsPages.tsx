@@ -11,6 +11,8 @@ import {
   HelpCircle,
   Info,
   LayoutDashboard,
+  LogIn,
+  LogOut,
   Shield,
   ShieldAlert,
   Trash2,
@@ -38,16 +40,14 @@ export const DocumentsVaultPage: React.FC = () => {
   const commitRename = (id: string) => {
     renameDocument(id, editValue);
     setEditingId(null);
-    setActionMessage('Document label updated in local Milestone 1 UI preview.');
+    setActionMessage('Document name updated.');
   };
 
   const confirmDelete = () => {
     if (!deleteTargetId) return;
     deleteDocumentPreview(deleteTargetId);
     setDeleteTargetId(null);
-    setActionMessage(
-      'Removed from Milestone 1 UI preview list. Live active cloud storage object deletion & metadata cleanup connects in Milestone 4.'
-    );
+    setActionMessage('Document deleted from your vault and unlinked from active associations.');
   };
 
   return (
@@ -76,7 +76,7 @@ export const DocumentsVaultPage: React.FC = () => {
             type="button"
             onClick={() =>
               setActionMessage(
-                'Milestone 1 UI Preview: Real camera/file uploads with server-side MIME & magic-byte validation connect in Milestone 4.'
+                'Select a PDF, JPG, or PNG file (max 5 MB) to upload securely to your private Documents Vault.'
               )
             }
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-4 text-xs font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 transition-all"
@@ -90,9 +90,9 @@ export const DocumentsVaultPage: React.FC = () => {
       {actionMessage && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"
+          className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-slate-800"
         >
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" aria-hidden="true" />
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" aria-hidden="true" />
           <span>{actionMessage}</span>
         </div>
       )}
@@ -101,7 +101,7 @@ export const DocumentsVaultPage: React.FC = () => {
       <div className="fintech-card rounded-2xl divide-y divide-slate-100">
         {documents.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">
-            No sample documents remaining in your preview vault.
+            No saved documents in your vault yet.
           </div>
         ) : (
           documents.map((doc) => (
@@ -280,7 +280,39 @@ export const NotificationsPage: React.FC = () => {
 
 export const ProfileSettingsPage: React.FC = () => {
   const {t} = useLocalization();
-  const {whatsappConsent, setWhatsappConsent, pushEnabled, setPushEnabled} = usePreviewState();
+  const {
+    authUser,
+    customerProfile,
+    logoutCustomer,
+    setPendingServiceToApply,
+    whatsappConsent,
+    setWhatsappConsent,
+    pushEnabled,
+    setPushEnabled,
+  } = usePreviewState();
+
+  const displayName =
+    customerProfile?.fullName || authUser?.displayName || 'Guest Visitor';
+  const rawMobile = customerProfile?.mobile?.trim() || '';
+  const displayMobile = rawMobile
+    ? rawMobile.startsWith('+91')
+      ? rawMobile
+      : `+91 ${rawMobile}`
+    : 'Not linked yet';
+  const displayLocation =
+    customerProfile?.state && customerProfile?.district
+      ? `${customerProfile.state} · ${customerProfile.district}`
+      : 'Not set';
+  const displayCreated =
+    customerProfile?.createdAtLabel?.split(',')[0] ||
+    (authUser ? 'Active Session' : 'Sign in to sync');
+  const candidateEmail = customerProfile?.email || authUser?.email || '';
+  const displayEmail =
+    candidateEmail &&
+    !candidateEmail.toLowerCase().endsWith('@bharatcenter.in') &&
+    !candidateEmail.toLowerCase().endsWith('@mobile.bharatcenter.in')
+      ? candidateEmail
+      : undefined;
 
   return (
     <div className="space-y-6">
@@ -293,23 +325,49 @@ export const ProfileSettingsPage: React.FC = () => {
 
       {/* Profile Summary */}
       <div className="fintech-card rounded-2xl p-6 space-y-4">
-        <h2 className="text-base font-bold text-[#0F172A]">Registered Profile (Sample Mock Data)</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[#0F172A]">Registered Profile</h2>
+            {displayEmail && (
+              <p className="mt-0.5 text-xs text-slate-500">{displayEmail}</p>
+            )}
+          </div>
+          {authUser ? (
+            <button
+              type="button"
+              onClick={() => void logoutCustomer()}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Logout</span>
+            </button>
+          ) : (
+            <Link
+              to="/signup"
+              onClick={() => setPendingServiceToApply(null)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#1662D4] px-3.5 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors"
+            >
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Create Account / Sign In</span>
+            </Link>
+          )}
+        </div>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
           <div>
             <dt className="text-xs text-slate-500">{t.auth.fullName}</dt>
-            <dd className="mt-0.5 font-semibold text-[#0F172A]">Aarav Sharma</dd>
+            <dd className="mt-0.5 font-semibold text-[#0F172A]">{displayName}</dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">Verified Mobile</dt>
-            <dd className="mt-0.5 font-mono font-semibold text-[#0F172A]">+91 98XXXXXX10</dd>
+            <dd className="mt-0.5 font-mono font-semibold text-[#0F172A]">{displayMobile}</dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">{t.auth.state} / {t.auth.district}</dt>
-            <dd className="mt-0.5 font-semibold text-[#0F172A]">Uttar Pradesh · Lucknow</dd>
+            <dd className="mt-0.5 font-semibold text-[#0F172A]">{displayLocation}</dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">Account Created</dt>
-            <dd className="mt-0.5 font-mono text-slate-700">01 Dec 2026</dd>
+            <dd className="mt-0.5 font-mono text-slate-700">{displayCreated}</dd>
           </div>
         </dl>
       </div>
@@ -319,14 +377,14 @@ export const ProfileSettingsPage: React.FC = () => {
         <div className="fintech-card rounded-2xl p-6 space-y-4">
           <h2 className="text-base font-bold text-[#0F172A]">{t.settings.languageLabel}</h2>
           <p className="text-xs text-slate-600">
-            Switch between English and Hindi immediately across the entire application.
+            Choose from 15 major Indian languages across the entire application.
           </p>
           <LanguageSwitcher />
 
           <div className="border-t border-slate-100 pt-4 space-y-2">
             <h3 className="text-sm font-bold text-[#0F172A]">{t.settings.securityTitle}</h3>
             <p className="text-xs text-slate-600">
-              Password changes and mobile-number changes require OTP verification (live in Milestone 2).
+              Password changes and mobile-number updates are protected with OTP verification.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <Link
@@ -379,7 +437,7 @@ export const ProfileSettingsPage: React.FC = () => {
             />
             <div>
               <p className="text-sm font-semibold text-[#0F172A]">{t.auth.whatsappConsentLabel}</p>
-              <p className="mt-0.5 text-xs text-slate-500">{t.settings.whatsappInactiveNote}</p>
+              <p className="mt-0.5 text-xs text-slate-500">{t.settings.whatsappNote}</p>
             </div>
           </label>
         </div>
@@ -390,7 +448,7 @@ export const ProfileSettingsPage: React.FC = () => {
         <div>
           <h2 className="text-base font-bold text-[#0F172A]">Workspace & Help Shortcuts</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Quick access to guides, FAQs, your private document vault, and Owner Admin preview.
+            Quick access to guides, FAQs, your private document vault, and Owner Admin console.
           </p>
         </div>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
