@@ -644,31 +644,29 @@ export const AdminLayout: React.FC<{
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A] pb-20 md:pb-0">
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-[#090D16]/95 backdrop-blur-md text-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-2 min-w-0">
-            <Link to="/" className="flex items-center gap-2 font-bold whitespace-nowrap shrink-0">
-              <BrandMark className="h-7 w-7" />
+          <button
+            type="button"
+            onClick={() => onSelectSection('overview')}
+            className="flex items-center gap-2 min-w-0 text-left cursor-pointer group focus:outline-none"
+          >
+            <span className="flex items-center gap-2 font-bold whitespace-nowrap shrink-0">
+              <BrandMark className="h-7 w-7 transition-transform group-hover:scale-[1.03]" />
               <span>Bharat Center</span>
-            </Link>
+            </span>
             <span className="hidden sm:inline text-white/25" aria-hidden="true">/</span>
-            <span className="hidden sm:inline text-xs font-medium text-blue-300 truncate">
+            <span className="hidden sm:inline text-xs font-medium text-blue-300 group-hover:text-blue-200 transition-colors truncate">
               {t.admin.title}
             </span>
-          </div>
+          </button>
 
           <div className="flex items-center gap-2 shrink-0">
             <LanguageSwitcher compact dark />
-            <Link
-              to="/dashboard"
-              className="rounded-lg border border-white/15 bg-white/10 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors whitespace-nowrap"
-            >
-              {t.nav.customerPreview}
-            </Link>
           </div>
         </div>
       </header>
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col lg:flex-row">
-        <aside className="border-b border-slate-200/80 bg-white lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
+        <aside className="border-b border-slate-200/80 bg-white lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
           <nav
             className="flex overflow-x-auto gap-1 p-3 lg:flex-col lg:overflow-visible"
             aria-label="Owner Admin navigation"
@@ -697,10 +695,32 @@ export const AdminLayout: React.FC<{
             <p className="font-semibold text-slate-700">{t.admin.scopeBadge}</p>
             <p className="mt-1">{t.admin.internalNoteWarning}</p>
           </div>
+          <div className="hidden lg:block mt-auto border-t border-slate-100 p-3">
+            <Link
+              to="/"
+              className="flex min-h-[40px] items-center gap-2.5 rounded-xl px-3 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-[#0F172A] transition-colors"
+            >
+              <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t.nav.customerPreview}</span>
+            </Link>
+          </div>
         </aside>
 
         <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+
+      <footer className="border-t border-slate-200/80 bg-white/80">
+        <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-2 px-4 py-4 sm:px-6 text-xs text-slate-500">
+          <p>© {new Date().getFullYear()} Bharat Center · {t.admin.title}</p>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 font-medium text-slate-500 hover:text-[#0F172A] transition-colors"
+          >
+            <Home className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.nav.customerPreview}</span>
+          </Link>
+        </div>
+      </footer>
 
       <MobileBottomNav />
       <OfflineIndicator />
