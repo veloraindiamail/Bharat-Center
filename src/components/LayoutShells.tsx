@@ -38,6 +38,10 @@ export const MobileBottomNav: React.FC = () => {
   const location = useLocation();
   const path = location.pathname;
 
+  if (path.startsWith('/admin')) {
+    return null;
+  }
+
   const tabs = [
     {
       to: '/',
@@ -641,7 +645,7 @@ export const AdminLayout: React.FC<{
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A] pb-20 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-[#090D16]/95 backdrop-blur-md text-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <button
@@ -722,7 +726,6 @@ export const AdminLayout: React.FC<{
         </div>
       </footer>
 
-      <MobileBottomNav />
       <OfflineIndicator />
     </div>
   );
