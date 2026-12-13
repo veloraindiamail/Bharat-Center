@@ -6,21 +6,13 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   updateProfile,
-  type User,
 } from 'firebase/auth';
-import {AlertCircle, CheckCircle2, Info, Loader2, Lock, ShieldCheck, UserCheck} from 'lucide-react';
+import {AlertCircle, CheckCircle2, Info, Loader2, Lock, ShieldCheck} from 'lucide-react';
 import {auth} from '../firebase';
 import {INDIAN_STATES_AND_UTS} from '../data/indianStates';
 import {useLocalization} from '../i18n/LocalizationContext';
-import {
-  isCustomerProfileComplete,
-  usePreviewState,
-} from '../context/PreviewStateContext';
-import {
-  getUserProfileFromFirestore,
-  saveUserProfileToFirestore,
-} from '../data/firestoreService';
-import {isAuthorizedAdmin} from '../components/AdminAuthGate';
+import {usePreviewState} from '../context/PreviewStateContext';
+import {getUserProfileFromFirestore} from '../data/firestoreService';
 
 function mobileToAuthEmail(tenDigitMobile: string): string {
   const digits = tenDigitMobile.replace(/\D/g, '').slice(-10);
@@ -132,209 +124,6 @@ const PendingApplyNotice: React.FC<{serviceName: string}> = ({serviceName}) => (
   </div>
 );
 
-const CompleteProfileCard: React.FC<{
-  user: User;
-  pendingServiceName?: string;
-  onCompleted: () => void;
-}> = ({user, pendingServiceName, onCompleted}) => {
-  const {t} = useLocalization();
-  const {customerProfile, saveCustomerProfile, whatsappConsent, setWhatsappConsent} =
-    usePreviewState();
-
-  const [fullName, setFullName] = useState(
-    customerProfile?.fullName || user.displayName || ''
-  );
-  const [mobile, setMobile] = useState(
-    (customerProfile?.mobile || '').replace(/\D/g, '').slice(-10)
-  );
-  const [stateName, setStateName] = useState(customerProfile?.state || '');
-  const [district, setDistrict] = useState(customerProfile?.district || '');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (fullName.trim().length < 2) {
-      setError('Please enter your full name.');
-      return;
-    }
-    if (!isValidIndianMobile(mobile)) {
-      setError(INVALID_MOBILE_MSG);
-      return;
-    }
-    if (!stateName || district.trim().length < 2) {
-      setError('Please select your State/UT and enter your District.');
-      return;
-    }
-
-    setError('');
-    setSaving(true);
-    try {
-      await saveCustomerProfile(
-        {
-          fullName: fullName.trim(),
-          mobile: `+91 ${mobile.trim()}`,
-          email: user.email || undefined,
-          photoURL: user.photoURL || undefined,
-          state: stateName,
-          district: district.trim(),
-          whatsappOptIn: whatsappConsent,
-          authProvider: 'google',
-        },
-        !customerProfile?.createdAtMs,
-        user
-      );
-      onCompleted();
-    } catch {
-      setError('Unable to save your profile right now. Please try again.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="mx-auto max-w-lg px-4 py-10 sm:px-6">
-      <div className="fintech-card rounded-2xl p-6 sm:p-8 space-y-5">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#1662D4] border border-blue-100">
-            <UserCheck className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-[#0F172A]">
-              Complete Your Bharat Center Profile
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-slate-600">
-              {pendingServiceName
-                ? `Add your mobile number and location once to continue applying for ${pendingServiceName}.`
-                : 'Add your 10-digit mobile number and State / District once for application updates.'}
-            </p>
-          </div>
-        </div>
-
-        {user.email && (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-            <span className="truncate">
-              Signed in with Google as <strong>{user.email}</strong>
-            </span>
-          </div>
-        )}
-
-        <form onSubmit={handleSaveProfile} className="space-y-4" noValidate>
-          <div>
-            <label htmlFor="cp-name" className="block text-sm font-medium text-slate-800 mb-1">
-              {t.auth.fullName}
-            </label>
-            <input
-              id="cp-name"
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="e.g. Priya Verma"
-              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="cp-mobile" className="block text-sm font-medium text-slate-800 mb-1">
-              10-Digit Mobile Number
-            </label>
-            <div className="flex">
-              <span className="inline-flex items-center rounded-l-xl border border-r-0 border-slate-300 bg-slate-100 px-3 font-mono text-sm text-slate-600">
-                +91
-              </span>
-              <input
-                id="cp-mobile"
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                value={mobile}
-                onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
-                placeholder="9876543210"
-                className="h-11 w-full rounded-r-xl border border-slate-300 bg-white px-3 font-mono text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="cp-state" className="block text-sm font-medium text-slate-800 mb-1">
-                {t.auth.state}
-              </label>
-              <select
-                id="cp-state"
-                value={stateName}
-                onChange={(e) => setStateName(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
-              >
-                <option value="">{t.auth.selectState}</option>
-                {INDIAN_STATES_AND_UTS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="cp-district" className="block text-sm font-medium text-slate-800 mb-1">
-                {t.auth.district}
-              </label>
-              <input
-                id="cp-district"
-                type="text"
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                placeholder="e.g. Lucknow"
-                className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={whatsappConsent}
-                onChange={(e) => setWhatsappConsent(e.target.checked)}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]"
-              />
-              <span className="text-xs leading-relaxed text-slate-800">
-                <span className="font-medium block">{t.auth.whatsappConsentLabel}</span>
-                <span className="text-slate-500 block mt-0.5">{t.auth.whatsappConsentHint}</span>
-              </span>
-            </label>
-          </div>
-
-          {error && (
-            <p role="alert" className="flex items-center gap-1.5 text-xs font-medium text-red-700">
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{error}</span>
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-4 text-sm font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 disabled:opacity-60 transition-all cursor-pointer"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Saving Profile...</span>
-              </>
-            ) : (
-              <span>
-                {pendingServiceName ? 'Save & Continue to Application' : 'Save & Continue'}
-              </span>
-            )}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
-};
-
 function isAuthRoutePath(path: string): boolean {
   return (
     path.startsWith('/login') ||
@@ -351,11 +140,11 @@ function useGoogleAuthFlow() {
     pendingServiceToApply,
     setPendingServiceToApply,
     returnPage,
+    saveCustomerProfile,
     syncCustomerProfile,
   } = usePreviewState();
 
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [googleUserNeedingProfile, setGoogleUserNeedingProfile] = useState<User | null>(null);
 
   const finishAuthRedirect = () => {
     if (pendingServiceToApply?.applyPath) {
@@ -377,40 +166,29 @@ function useGoogleAuthFlow() {
       const credential = await signInWithPopup(auth, provider);
       const signedInUser = credential.user;
 
-      // Sync or initialize customer record in Firestore `users/{uid}`
+      // Check Firestore users/{uid}: create once for new Google users, keep existing fields intact otherwise
       const existingProfile = await getUserProfileFromFirestore(signedInUser.uid);
-      const isNewUser = !existingProfile;
 
-      try {
-        await saveUserProfileToFirestore(
-          signedInUser.uid,
+      if (!existingProfile) {
+        await saveCustomerProfile(
           {
-            fullName:
-              existingProfile?.fullName ||
-              signedInUser.displayName ||
-              'Bharat Center Customer',
-            email: signedInUser.email || existingProfile?.email,
-            photoURL: signedInUser.photoURL || existingProfile?.photoURL,
+            fullName: signedInUser.displayName || 'Bharat Center User',
+            email: signedInUser.email || '',
+            photoURL: signedInUser.photoURL || '',
+            mobile: '',
+            state: '',
+            district: '',
+            whatsappOptIn: false,
             authProvider: 'google',
-            mobile: existingProfile?.mobile ?? '',
-            state: existingProfile?.state ?? '',
-            district: existingProfile?.district ?? '',
-            whatsappOptIn: existingProfile?.whatsappOptIn ?? false,
           },
-          isNewUser
+          true,
+          signedInUser
         );
-      } catch (err) {
-        console.warn('[Bharat Center] Initial Google profile merge notice:', err);
-      }
-
-      const synced = await syncCustomerProfile(signedInUser);
-      const profileToCheck = synced ?? existingProfile;
-
-      if (isCustomerProfileComplete(signedInUser, profileToCheck)) {
-        finishAuthRedirect();
       } else {
-        setGoogleUserNeedingProfile(signedInUser);
+        await syncCustomerProfile(signedInUser);
       }
+
+      finishAuthRedirect();
     } catch (err: unknown) {
       const code =
         err && typeof err === 'object' && 'code' in err
@@ -432,7 +210,6 @@ function useGoogleAuthFlow() {
 
   return {
     googleLoading,
-    googleUserNeedingProfile,
     handleContinueWithGoogle,
     finishAuthRedirect,
   };
@@ -444,13 +221,11 @@ export const LoginPage: React.FC = () => {
     authUser,
     authInitialized,
     profileLoading,
-    isProfileComplete,
     pendingServiceToApply,
     syncCustomerProfile,
   } = usePreviewState();
   const {
     googleLoading,
-    googleUserNeedingProfile,
     handleContinueWithGoogle,
     finishAuthRedirect,
   } = useGoogleAuthFlow();
@@ -460,32 +235,12 @@ export const LoginPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // If already signed in with a complete profile and a pending service is waiting, proceed straight there
+  // If already signed in and a pending service is waiting, proceed straight there
   useEffect(() => {
-    if (authInitialized && !profileLoading && authUser && isProfileComplete && pendingServiceToApply) {
+    if (authInitialized && !profileLoading && authUser && pendingServiceToApply) {
       finishAuthRedirect();
     }
-  }, [authInitialized, profileLoading, authUser, isProfileComplete, pendingServiceToApply]);
-
-  const userNeedingProfile =
-    googleUserNeedingProfile ??
-    (authInitialized &&
-    !profileLoading &&
-    authUser &&
-    !isAuthorizedAdmin(authUser) &&
-    !isProfileComplete
-      ? authUser
-      : null);
-
-  if (userNeedingProfile) {
-    return (
-      <CompleteProfileCard
-        user={userNeedingProfile}
-        pendingServiceName={pendingServiceToApply?.serviceName}
-        onCompleted={finishAuthRedirect}
-      />
-    );
-  }
+  }, [authInitialized, profileLoading, authUser, pendingServiceToApply]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -631,7 +386,6 @@ export const SignupPage: React.FC = () => {
     authUser,
     authInitialized,
     profileLoading,
-    isProfileComplete,
     pendingServiceToApply,
     saveCustomerProfile,
     whatsappConsent,
@@ -639,7 +393,6 @@ export const SignupPage: React.FC = () => {
   } = usePreviewState();
   const {
     googleLoading,
-    googleUserNeedingProfile,
     handleContinueWithGoogle,
     finishAuthRedirect,
   } = useGoogleAuthFlow();
@@ -653,30 +406,10 @@ export const SignupPage: React.FC = () => {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (authInitialized && !profileLoading && authUser && isProfileComplete && pendingServiceToApply) {
+    if (authInitialized && !profileLoading && authUser && pendingServiceToApply) {
       finishAuthRedirect();
     }
-  }, [authInitialized, profileLoading, authUser, isProfileComplete, pendingServiceToApply]);
-
-  const userNeedingProfile =
-    googleUserNeedingProfile ??
-    (authInitialized &&
-    !profileLoading &&
-    authUser &&
-    !isAuthorizedAdmin(authUser) &&
-    !isProfileComplete
-      ? authUser
-      : null);
-
-  if (userNeedingProfile) {
-    return (
-      <CompleteProfileCard
-        user={userNeedingProfile}
-        pendingServiceName={pendingServiceToApply?.serviceName}
-        onCompleted={finishAuthRedirect}
-      />
-    );
-  }
+  }, [authInitialized, profileLoading, authUser, pendingServiceToApply]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

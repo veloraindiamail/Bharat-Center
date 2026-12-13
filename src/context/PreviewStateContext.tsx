@@ -160,16 +160,9 @@ function isSyntheticMobileEmail(email?: string | null): boolean {
 
 export function isCustomerProfileComplete(
   user: User | null,
-  profile: CustomerUserProfile | null
+  _profile: CustomerUserProfile | null
 ): boolean {
-  if (!user) return false;
-  if (isAuthorizedAdmin(user)) return true;
-  return Boolean(
-    profile &&
-      profile.mobile.replace(/\D/g, '').length >= 10 &&
-      profile.state.trim().length > 0 &&
-      profile.district.trim().length > 0
-  );
+  return Boolean(user);
 }
 
 interface PreviewStateContextValue {
@@ -317,17 +310,17 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
         return cached;
       }
 
-      // If Firestore read is restricted on a new browser for a mobile-registered account,
-      // hydrate the known mobile & displayName from Firebase Auth so login proceeds smoothly.
+      // If Firestore read is restricted on a new browser, hydrate known details from Firebase Auth
+      // so both mobile-registered and Google-authenticated users proceed seamlessly.
       if (user.email && isSyntheticMobileEmail(user.email)) {
         const extractedMobile = user.email.split('@')[0]?.replace(/\D/g, '').slice(-10) ?? '';
         if (extractedMobile.length === 10) {
           const fallbackMobileProfile: CustomerUserProfile = {
             uid: user.uid,
-            fullName: user.displayName || 'Bharat Center Customer',
+            fullName: user.displayName || 'Bharat Center User',
             mobile: extractedMobile,
-            state: 'India',
-            district: 'Registered',
+            state: '',
+            district: '',
             whatsappOptIn: false,
             authProvider: 'mobile',
           };
@@ -335,6 +328,21 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
           saveCachedCustomerProfile(fallbackMobileProfile);
           return fallbackMobileProfile;
         }
+      } else {
+        const fallbackGoogleProfile: CustomerUserProfile = {
+          uid: user.uid,
+          fullName: user.displayName || 'Bharat Center User',
+          mobile: '',
+          email: user.email || '',
+          photoURL: user.photoURL || '',
+          state: '',
+          district: '',
+          whatsappOptIn: false,
+          authProvider: 'google',
+        };
+        setCustomerProfile(fallbackGoogleProfile);
+        saveCachedCustomerProfile(fallbackGoogleProfile);
+        return fallbackGoogleProfile;
       }
 
       return null;
