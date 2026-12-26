@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
-import {BrandMark} from './BrandMark';
 import {LanguageDropdown} from './LanguageDropdown';
 import {OfflineIndicator, PWAInstallButton} from './PWAControls';
 
@@ -168,21 +167,17 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
       {/* Clean White Sticky App Header */}
       <header className="sticky top-0 z-30 border-b border-[#E6EEF8] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 sm:gap-6 px-4 sm:px-6">
-          {/* Left: Brand Logo + Bharat Center + Digital Services. Simplified. */}
+          {/* Left: Brand Logo */}
           <Link
             to="/"
             onClick={() => setTabletMenuOpen(false)}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group"
+            className="flex items-center whitespace-nowrap shrink-0 group"
           >
-            <BrandMark className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 drop-shadow-xs transition-transform group-hover:scale-[1.03]" />
-            <div className="flex flex-col leading-tight">
-              <span className="text-[17px] sm:text-lg font-extrabold tracking-tight text-[#0D2554]">
-                Bharat Center
-              </span>
-              <span className="text-[11px] font-semibold text-[#1D63D8] tracking-normal">
-                Digital Services. Simplified.
-              </span>
-            </div>
+            <img
+              src="/logo.png"
+              alt="Bharat Center"
+              className="h-10 w-auto object-contain shrink-0 transition-transform group-hover:scale-[1.03]"
+            />
           </Link>
 
           {/* Center: Clean Single-Line Desktop Navigation Links */}
@@ -329,14 +324,15 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
             {/* Column 1: Bharat Center */}
             <div className="space-y-4">
-              <Link to="/" className="inline-flex items-center gap-2.5 group">
-                <BrandMark className="h-9 w-9 shrink-0" />
-                <div className="flex flex-col leading-tight">
-                  <span className="text-lg font-bold text-white tracking-tight">Bharat Center</span>
-                  <span className="text-[11px] font-medium text-[#93C5FD]">
-                    Digital Services. Simplified.
-                  </span>
-                </div>
+              <Link
+                to="/"
+                className="inline-flex items-center rounded-xl bg-white px-3.5 py-2 shadow-sm transition-transform hover:scale-[1.02]"
+              >
+                <img
+                  src="/logo.png"
+                  alt="Bharat Center"
+                  className="h-10 w-auto object-contain"
+                />
               </Link>
               <p className="text-xs leading-relaxed text-slate-300/90 max-w-xs">
                 Independent private online service-assistance platform helping citizens across India
@@ -493,17 +489,13 @@ export const CustomerLayout: React.FC<{children: React.ReactNode}> = ({children}
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               to="/"
-              className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group"
+              className="flex items-center whitespace-nowrap shrink-0 group"
             >
-              <BrandMark className="h-9 w-9 shrink-0 drop-shadow-xs transition-transform group-hover:scale-[1.03]" />
-              <div className="flex flex-col leading-tight">
-                <span className="text-[17px] font-extrabold tracking-tight text-[#102A43]">
-                  Bharat Center
-                </span>
-                <span className="text-[11px] font-semibold text-[#2563EB]">
-                  Digital Services. Simplified.
-                </span>
-              </div>
+              <img
+                src="/logo.png"
+                alt="Bharat Center"
+                className="h-10 w-auto object-contain shrink-0 transition-transform group-hover:scale-[1.03]"
+              />
             </Link>
           </div>
 
@@ -651,11 +643,14 @@ export const AdminLayout: React.FC<{
           <button
             type="button"
             onClick={() => onSelectSection('overview')}
-            className="flex items-center gap-2 min-w-0 text-left cursor-pointer group focus:outline-none"
+            className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group focus:outline-none"
           >
-            <span className="flex items-center gap-2 font-bold whitespace-nowrap shrink-0">
-              <BrandMark className="h-7 w-7 transition-transform group-hover:scale-[1.03]" />
-              <span>Bharat Center</span>
+            <span className="inline-flex items-center rounded-lg bg-white px-2.5 py-1 shadow-xs shrink-0 transition-transform group-hover:scale-[1.02]">
+              <img
+                src="/logo.png"
+                alt="Bharat Center"
+                className="h-7 w-auto object-contain"
+              />
             </span>
             <span className="hidden sm:inline text-white/25" aria-hidden="true">/</span>
             <span className="hidden sm:inline text-xs font-medium text-blue-300 group-hover:text-blue-200 transition-colors truncate">

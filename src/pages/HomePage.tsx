@@ -398,7 +398,7 @@ export const HomePage: React.FC = () => {
                     />
 
                     {/* Bharat Center logo inside phone */}
-                    <BrandMark className="h-9 w-9 sm:h-12 sm:w-12 shadow-sm" />
+                    <BrandMark className="h-9 w-auto sm:h-11 object-contain" />
 
                     {/* Vibrant green verified checkmark */}
                     <div className="mt-3 sm:mt-4 flex h-11 w-11 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-[#22C55E] text-white shadow-[0_6px_16px_-4px_rgba(34,197,94,0.55)]">
