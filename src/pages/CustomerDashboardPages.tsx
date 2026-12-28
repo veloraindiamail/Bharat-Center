@@ -362,11 +362,11 @@ const OrderOutlineTileIcon: React.FC<{
 const PaymentStatusBadge: React.FC<{
   paymentStatus: MockParentOrder['paymentStatus'] | string;
 }> = ({paymentStatus}) => {
-  if (paymentStatus === 'Verified Paid') {
+  if (paymentStatus === 'Paid' || paymentStatus === 'Verified Paid') {
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-[#E6F7EE] px-2 py-0.5 text-[11px] font-semibold text-[#15803D] whitespace-nowrap">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 fill-[#16A34A] text-white" aria-hidden="true" />
-        <span>Verified Paid</span>
+        <span>{paymentStatus}</span>
       </span>
     );
   }
@@ -814,7 +814,9 @@ export const OrdersListPage: React.FC = () => {
                     <span
                       aria-hidden="true"
                       className={`absolute left-0 top-1.5 bottom-1.5 w-[3.5px] rounded-r-full ${
-                        parent.paymentStatus === 'Verified Paid' ? 'bg-[#16A34A]' : 'bg-[#F59E0B]'
+                        parent.paymentStatus === 'Paid' || parent.paymentStatus === 'Verified Paid'
+                          ? 'bg-[#16A34A]'
+                          : 'bg-[#F59E0B]'
                       }`}
                     />
 

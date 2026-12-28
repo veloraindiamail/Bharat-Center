@@ -28,6 +28,9 @@ export interface CreatePaidOrderInput {
   applicantMobile: string;
   paymentModeLabel: string;
   paymentProviderShort: string;
+  paymentStatus?: 'Paid' | 'Verified Paid' | 'Payment Pending';
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   userId?: string;
   customerName?: string;
   customerEmail?: string;
@@ -283,8 +286,10 @@ export function buildParentOrderFromCheckout(
     customerDistrict: input.customerDistrict?.trim() || 'Lucknow',
     totalSnapshotInr,
     paymentProvider: input.paymentModeLabel,
-    paymentStatus: 'Verified Paid',
-    paymentReference: `${providerPrefix}-TXN-${txnDigits}`,
+    paymentStatus: input.paymentStatus ?? 'Verified Paid',
+    paymentReference: input.razorpayPaymentId || `${providerPrefix}-TXN-${txnDigits}`,
+    razorpayOrderId: input.razorpayOrderId,
+    razorpayPaymentId: input.razorpayPaymentId,
     receiptRef: `RCPT-${nextSeq}`,
     children,
   };

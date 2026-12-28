@@ -1,178 +1,109 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Link, useNavigate} from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  AtSign,
   Check,
   CheckCircle2,
-  ChevronDown,
   CreditCard,
   Home,
+  Landmark,
   Loader2,
   Lock,
-  QrCode,
   Receipt,
   ShieldCheck,
   Smartphone,
   Trash2,
+  Wallet,
+  X,
 } from 'lucide-react';
 import type {MockParentOrder} from '../data/mockPreviewData';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
 
-type PaymentTab = 'upi-apps' | 'qr' | 'upi-id' | 'card';
-type UpiAppId = 'PhonePe' | 'Google Pay' | 'Paytm';
+interface RazorpaySuccessResponse {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}
 
-const UpiAppBadge: React.FC<{app: UpiAppId}> = ({app}) => {
-  if (app === 'PhonePe') {
-    return (
-      <span
-        aria-hidden="true"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#5F259F] text-white shadow-xs"
-      >
-        <svg viewBox="0 0 28 28" fill="none" className="h-5 w-5">
-          <path
-            d="M8.5 8.5H16.2C18.6 8.5 20.2 10 20.2 12.2C20.2 14.5 18.5 16 16.1 16H12V20.5H8.8V8.5H8.5ZM12 13.3H15.6C16.6 13.3 17.2 12.8 17.2 12.1C17.2 11.4 16.6 11 15.6 11H12V13.3Z"
-            fill="currentColor"
-          />
-        </svg>
-      </span>
-    );
+interface RazorpayFailureResponse {
+  error?: {
+    code?: string;
+    description?: string;
+    reason?: string;
+  };
+}
+
+interface RazorpayOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  image: string;
+  order_id: string;
+  prefill?: {
+    name?: string;
+    email?: string;
+    contact?: string;
+  };
+  notes?: Record<string, string>;
+  theme?: {
+    color?: string;
+  };
+  modal?: {
+    ondismiss?: () => void;
+    escape?: boolean;
+    confirm_close?: boolean;
+  };
+  handler: (response: RazorpaySuccessResponse) => void;
+}
+
+interface RazorpayInstance {
+  open: () => void;
+  on: (event: 'payment.failed', callback: (response: RazorpayFailureResponse) => void) => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => RazorpayInstance;
   }
-  if (app === 'Google Pay') {
-    return (
-      <span
-        aria-hidden="true"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white shadow-xs"
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5">
-          <path
-            fill="#4285F4"
-            d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5c-.2 1.2-1 2.3-2 3v2.5h3.2c1.9-1.7 3.1-4.3 3.1-7.4z"
-          />
-          <path
-            fill="#34A853"
-            d="M12 22c2.8 0 5.1-.9 6.8-2.4l-3.2-2.5c-.9.6-2.1 1-3.6 1-2.8 0-5.1-1.9-6-4.4H2.7v2.6C4.4 19.7 7.9 22 12 22z"
-          />
-          <path
-            fill="#FBBC05"
-            d="M6 13.7c-.2-.6-.3-1.2-.3-1.7s.1-1.1.3-1.7V7.7H2.7C2 9 1.6 10.5 1.6 12s.4 3 1.1 4.3l3.3-2.6z"
-          />
-          <path
-            fill="#EA4335"
-            d="M12 5.9c1.5 0 2.9.5 3.9 1.5l2.9-2.9C17.1 2.9 14.8 2 12 2 7.9 2 4.4 4.3 2.7 7.7l3.3 2.6c.9-2.5 3.2-4.4 6-4.4z"
-          />
-        </svg>
-      </span>
-    );
-  }
-  return (
-    <span
-      aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00BAF2]/12 border border-[#00BAF2]/30"
-    >
-      <span className="font-extrabold text-[11px] tracking-tight">
-        <span className="text-[#002970]">Pay</span>
-        <span className="text-[#00BAF2]">tm</span>
-      </span>
-    </span>
-  );
-};
+}
 
-/**
- * Clean, deterministic scannable-style UPI QR vector block.
- */
-const ScannableUpiQrGraphic: React.FC = () => {
-  // 15x15 deterministic matrix with standard 3 finder patterns
-  const pattern = [
-    '111110101011111',
-    '100010010010001',
-    '101010111010101',
-    '100010001010001',
-    '111110101011111',
-    '000000110000000',
-    '101101011011010',
-    '010010100100101',
-    '110110111010110',
-    '000000101001001',
-    '111110010110101',
-    '100010101001010',
-    '101010110111101',
-    '100010001000100',
-    '111110101110111',
-  ];
+function isSyntheticMobileEmail(email?: string | null): boolean {
+  if (!email) return true;
+  const lower = email.toLowerCase();
+  return lower.endsWith('@bharatcenter.in') || lower.endsWith('@mobile.bharatcenter.in');
+}
 
-  return (
-    <div className="relative inline-flex items-center justify-center rounded-2xl border-2 border-slate-200 bg-white p-3.5 shadow-xs">
-      <svg
-        viewBox="0 0 150 150"
-        className="h-40 w-40 sm:h-44 sm:w-44"
-        role="img"
-        aria-label="Bharat Center UPI QR Code"
-      >
-        <rect width="150" height="150" fill="#FFFFFF" />
-        {pattern.map((row, rIdx) =>
-          row.split('').map((cell, cIdx) => {
-            if (cell !== '1') return null;
-            // Clear center window for Bharat Center badge
-            if (rIdx >= 6 && rIdx <= 8 && cIdx >= 6 && cIdx <= 8) return null;
-            return (
-              <rect
-                key={`${rIdx}-${cIdx}`}
-                x={cIdx * 10 + 1}
-                y={rIdx * 10 + 1}
-                width="8.4"
-                height="8.4"
-                rx="1.6"
-                fill="#0D2554"
-              />
-            );
-          })
-        )}
-        <rect x="57" y="57" width="36" height="36" rx="8" fill="#EEF5FF" stroke="#1662D4" strokeWidth="2" />
-        <text
-          x="75"
-          y="79"
-          textAnchor="middle"
-          fill="#1662D4"
-          fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
-          fontWeight="800"
-          fontSize="13"
-        >
-          UPI
-        </text>
-      </svg>
-    </div>
-  );
-};
+function sanitizeContactForRazorpay(raw?: string | null): string {
+  if (!raw) return '';
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
+  return '';
+}
 
 export const PaymentGatewayCheckout: React.FC = () => {
   const navigate = useNavigate();
   const {pick} = useLocalization();
   const {
+    authUser,
+    customerProfile,
     basket,
     removeFromBasket,
     pendingApplicationDraft,
     placePaidOrder,
   } = usePreviewState();
 
-  const [activeTab, setActiveTab] = useState<PaymentTab>('upi-apps');
-  const [selectedUpiApp, setSelectedUpiApp] = useState<UpiAppId>('PhonePe');
-  const [upiId, setUpiId] = useState('');
-  const [upiVerified, setUpiVerified] = useState(false);
-  const [upiError, setUpiError] = useState<string | null>(null);
-
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [cardName, setCardName] = useState('');
-
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const [stage, setStage] = useState<'gateway' | 'verifying' | 'success'>('gateway');
   const [completedOrder, setCompletedOrder] = useState<MockParentOrder | null>(null);
-  const [processingLabel, setProcessingLabel] = useState<string>('PhonePe / UPI');
+  const toastTimerRef = useRef<number | null>(null);
 
   // Determine checkout items: prioritize the active application draft if present; otherwise use basket
   const isFromApplication = Boolean(pendingApplicationDraft);
@@ -185,81 +116,204 @@ export const PaymentGatewayCheckout: React.FC = () => {
       ? pick(checkoutItems[0].title)
       : `${checkoutItems.length} Services Selected`;
 
-  const applicantMobile = pendingApplicationDraft?.applicantMobile ?? '+91 98XXXXXX10';
+  const resolvedCustomerName =
+    customerProfile?.fullName?.trim() || authUser?.displayName?.trim() || '';
+  const resolvedCustomerEmail =
+    (customerProfile?.email && !isSyntheticMobileEmail(customerProfile.email)
+      ? customerProfile.email.trim()
+      : '') ||
+    (authUser?.email && !isSyntheticMobileEmail(authUser.email) ? authUser.email.trim() : '');
+  const resolvedApplicantMobile =
+    pendingApplicationDraft?.applicantMobile?.trim() ||
+    customerProfile?.mobile?.trim() ||
+    '+91 98XXXXXX10';
+  const prefillContact = sanitizeContactForRazorpay(
+    pendingApplicationDraft?.applicantMobile || customerProfile?.mobile || ''
+  );
+
+  const showErrorToast = (message: string) => {
+    setPaymentError(message);
+    setToastMessage(message);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 5500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     window.scrollTo({top: 0, behavior: 'smooth'});
   }, [stage]);
 
-  const handleVerifyUpi = () => {
-    const trimmed = upiId.trim();
-    if (!trimmed || !/^[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}$/.test(trimmed)) {
-      setUpiVerified(false);
-      setUpiError('Enter a valid UPI ID (e.g., yourname@ybl or name@okicici).');
+  const handlePayWithRazorpay = async () => {
+    setPaymentError(null);
+    setToastMessage(null);
+
+    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+      showErrorToast('Invalid order amount. Please re-select your service and try again.');
       return;
     }
-    setUpiError(null);
-    setUpiVerified(true);
-  };
 
-  const formatCardNumber = (raw: string) => {
-    const digits = raw.replace(/\D/g, '').slice(0, 16);
-    return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
-  };
-
-  const formatExpiry = (raw: string) => {
-    const digits = raw.replace(/\D/g, '').slice(0, 4);
-    if (digits.length >= 3) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-    return digits;
-  };
-
-  const handlePayNow = () => {
-    setPaymentError(null);
-
-    let modeLabel = `${selectedUpiApp} / UPI`;
-    let providerShort: string = selectedUpiApp;
-
-    if (activeTab === 'upi-apps') {
-      modeLabel = `${selectedUpiApp} / UPI`;
-      providerShort = selectedUpiApp;
-    } else if (activeTab === 'qr') {
-      modeLabel = 'UPI QR Code';
-      providerShort = 'UPIQR';
-    } else if (activeTab === 'upi-id') {
-      const trimmed = upiId.trim();
-      if (!trimmed || !trimmed.includes('@')) {
-        setPaymentError('Please enter and verify your UPI ID before paying.');
-        return;
-      }
-      modeLabel = `UPI ID (${trimmed})`;
-      providerShort = 'UPI';
-    } else if (activeTab === 'card') {
-      const digits = cardNumber.replace(/\D/g, '');
-      if (digits.length < 12 || cardExpiry.length < 5 || cardCvv.length < 3 || !cardName.trim()) {
-        setPaymentError('Please enter valid Card Number, Expiry (MM/YY), CVV, and Cardholder Name.');
-        return;
-      }
-      const last4 = digits.slice(-4);
-      modeLabel = `Card •••• ${last4}`;
-      providerShort = 'CARD';
+    if (typeof window.Razorpay !== 'function') {
+      showErrorToast(
+        'Razorpay Checkout could not load. Please check your internet connection or disable ad-blockers and try again.'
+      );
+      return;
     }
 
-    setProcessingLabel(modeLabel);
-    setStage('verifying');
+    setIsCreatingOrder(true);
 
-    window.setTimeout(() => {
-      const created = placePaidOrder({
-        draft: pendingApplicationDraft,
-        applicantMobile,
-        paymentModeLabel: modeLabel,
-        paymentProviderShort: providerShort,
+    try {
+      const receipt = `bc_${Date.now()}`;
+      const createRes = await fetch('/api/create-order', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          amount: totalAmount,
+          receipt,
+          notes: {
+            service: primaryServiceName.slice(0, 120),
+            mobile: prefillContact || resolvedApplicantMobile,
+            customerName: resolvedCustomerName || 'Bharat Center Customer',
+          },
+        }),
       });
-      setCompletedOrder(created);
-      setStage('success');
-    }, 1500);
+
+      const contentType = createRes.headers.get('content-type') || '';
+      const createData = contentType.includes('application/json')
+        ? ((await createRes.json()) as {
+            orderId?: string;
+            amount?: number;
+            currency?: string;
+            keyId?: string;
+            error?: string;
+          })
+        : null;
+
+      if (
+        !createRes.ok ||
+        !createData?.orderId ||
+        !createData?.keyId ||
+        !createData?.amount
+      ) {
+        const message =
+          createData?.error ||
+          'Payment service is temporarily unavailable. Your uploaded documents are safe — please try again shortly.';
+        showErrorToast(message);
+        setIsCreatingOrder(false);
+        return;
+      }
+
+      const rzp = new window.Razorpay({
+        key: createData.keyId,
+        amount: createData.amount,
+        currency: createData.currency || 'INR',
+        name: 'Bharat Center',
+        description: primaryServiceName,
+        image: '/logo.png',
+        order_id: createData.orderId,
+        prefill: {
+          name: resolvedCustomerName,
+          email: resolvedCustomerEmail,
+          contact: prefillContact,
+        },
+        notes: {
+          service: primaryServiceName.slice(0, 120),
+        },
+        theme: {
+          color: '#1662D4',
+        },
+        modal: {
+          escape: true,
+          confirm_close: true,
+          ondismiss: () => {
+            setIsCreatingOrder(false);
+            showErrorToast(
+              'Payment was cancelled. Your uploaded documents and form details are saved — click Pay to retry anytime.'
+            );
+          },
+        },
+        handler: async (response) => {
+          setIsCreatingOrder(false);
+          setStage('verifying');
+
+          try {
+            const verifyRes = await fetch('/api/verify-payment', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
+
+            const verifyData = (await verifyRes.json().catch(() => ({}))) as {
+              verified?: boolean;
+              error?: string;
+            };
+
+            if (!verifyRes.ok || !verifyData.verified) {
+              setStage('gateway');
+              showErrorToast(
+                verifyData.error ||
+                  'Payment signature verification failed. Your uploaded documents are safe — please contact support if money was debited.'
+              );
+              return;
+            }
+
+            const created = placePaidOrder({
+              draft: pendingApplicationDraft,
+              applicantMobile: resolvedApplicantMobile,
+              customerName: resolvedCustomerName || undefined,
+              customerEmail: resolvedCustomerEmail || undefined,
+              paymentModeLabel: 'Razorpay Online',
+              paymentProviderShort: 'RZP',
+              paymentStatus: 'Paid',
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+            });
+
+            setCompletedOrder(created);
+            setStage('success');
+          } catch {
+            setStage('gateway');
+            showErrorToast(
+              'Unable to verify payment right now. Your uploaded documents are safe — please contact support if money was debited.'
+            );
+          }
+        },
+      });
+
+      rzp.on('payment.failed', (failureResponse) => {
+        setIsCreatingOrder(false);
+        setStage('gateway');
+        const desc =
+          failureResponse?.error?.description ||
+          'Payment failed. Your uploaded documents and application details are safe — please try again.';
+        showErrorToast(desc);
+      });
+
+      setIsCreatingOrder(false);
+      rzp.open();
+    } catch {
+      setIsCreatingOrder(false);
+      showErrorToast(
+        'Could not start payment. Please check your connection and try again — your uploaded documents remain saved.'
+      );
+    }
   };
 
-  // Stage 2: Verifying Payment (1.5s)
+  // Stage 2: Verifying Payment Signature
   if (stage === 'verifying') {
     return (
       <div className="mx-auto max-w-lg py-10 sm:py-14">
@@ -272,13 +326,13 @@ export const PaymentGatewayCheckout: React.FC = () => {
               Verifying Payment...
             </h1>
             <p className="text-xs sm:text-sm text-slate-600">
-              Confirming <strong className="font-mono text-[#0D2554]">₹{totalAmount}</strong> via{' '}
-              <strong className="text-[#0D2554]">{processingLabel}</strong>
+              Confirming <strong className="font-mono text-[#0D2554]">₹{totalAmount}</strong>{' '}
+              payment securely via <strong className="text-[#0D2554]">Razorpay</strong>
             </p>
           </div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-[11px] font-medium text-slate-600">
             <Lock className="h-3.5 w-3.5 text-[#1662D4]" aria-hidden="true" />
-            <span>256-bit encrypted payment verification</span>
+            <span>256-bit encrypted signature verification</span>
           </div>
         </div>
       </div>
@@ -328,7 +382,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
               </div>
               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Verified Paid</span>
+                <span>{completedOrder.paymentStatus}</span>
               </span>
             </div>
 
@@ -337,6 +391,14 @@ export const PaymentGatewayCheckout: React.FC = () => {
                 <dt className="text-slate-500">Order ID</dt>
                 <dd className="font-mono font-extrabold text-[#1662D4]">{completedOrder.id}</dd>
               </div>
+              {completedOrder.razorpayPaymentId && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-slate-500">Payment ID</dt>
+                  <dd className="font-mono text-[12px] font-semibold text-slate-800 break-all text-right">
+                    {completedOrder.razorpayPaymentId}
+                  </dd>
+                </div>
+              )}
               <div className="flex items-start justify-between gap-3">
                 <dt className="text-slate-500 shrink-0">Service Name</dt>
                 <dd className="font-semibold text-[#0D2554] text-right">{receiptServiceName}</dd>
@@ -355,10 +417,10 @@ export const PaymentGatewayCheckout: React.FC = () => {
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-slate-500">Status</dt>
-                <dd className="font-semibold text-emerald-700">Verified Paid</dd>
+                <dd className="font-semibold text-emerald-700">{completedOrder.paymentStatus}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-500">Date & Time</dt>
+                <dt className="text-slate-500">Date &amp; Time</dt>
                 <dd className="font-mono text-[11.5px] font-medium text-slate-700">
                   {completedOrder.createdAt}
                 </dd>
@@ -416,7 +478,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
     );
   }
 
-  // Stage 1: Clean, Direct Payment Gateway Page
+  // Stage 1: Clean Razorpay Checkout Launch Page
   return (
     <div className="mx-auto max-w-xl space-y-4 pb-8">
       {/* Compact Header */}
@@ -450,7 +512,9 @@ export const PaymentGatewayCheckout: React.FC = () => {
             </h1>
             <p className="text-xs text-slate-600">
               Applicant Mobile:{' '}
-              <strong className="font-mono font-semibold text-[#0D2554]">{applicantMobile}</strong>
+              <strong className="font-mono font-semibold text-[#0D2554]">
+                {resolvedApplicantMobile}
+              </strong>
             </p>
           </div>
 
@@ -461,6 +525,18 @@ export const PaymentGatewayCheckout: React.FC = () => {
             </p>
           </div>
         </div>
+
+        {/* Uploaded Documents Preserved Summary */}
+        {pendingApplicationDraft && pendingApplicationDraft.uploadedDocuments.length > 0 && (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-3 py-2 text-[11.5px] font-medium text-emerald-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+            <span>
+              {pendingApplicationDraft.uploadedDocuments.length}{' '}
+              {pendingApplicationDraft.uploadedDocuments.length === 1 ? 'document' : 'documents'}{' '}
+              attached and ready for submission after payment.
+            </span>
+          </div>
+        )}
 
         {/* Multi-service compact list if checking out from Basket with >1 item */}
         {!isFromApplication && checkoutItems.length > 1 && (
@@ -490,334 +566,65 @@ export const PaymentGatewayCheckout: React.FC = () => {
         )}
       </section>
 
-      {/* 2. Interactive Payment Options Card */}
+      {/* 2. Razorpay Supported Payment Methods Summary Card */}
       <section
-        aria-label="Payment options"
-        className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden divide-y divide-slate-200"
+        aria-label="Razorpay payment options"
+        className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-4"
       >
-        <div className="px-4 py-3.5 sm:px-5 bg-slate-50/70">
-          <h2 className="text-sm font-bold text-[#0D2554]">Choose Payment Method</h2>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-[#0D2554]">Pay Securely with Razorpay</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Choose UPI, Card, Netbanking, or Wallet in the secure Razorpay checkout window.
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#1662D4] border border-blue-200/70">
+            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+            <span>Verified</span>
+          </span>
         </div>
 
-        {/* Option 1: UPI Apps (Recommended) */}
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('upi-apps');
-              setPaymentError(null);
-            }}
-            aria-expanded={activeTab === 'upi-apps'}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 sm:px-5 text-left hover:bg-slate-50/60 transition-colors cursor-pointer"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                  activeTab === 'upi-apps'
-                    ? 'bg-blue-50 text-[#1662D4]'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                <Smartphone className="h-4.5 w-4.5" aria-hidden="true" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
+            <Smartphone className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
+            <span className="text-[11px] font-semibold text-[#0D2554]">UPI / QR</span>
+          </div>
+          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
+            <CreditCard className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
+            <span className="text-[11px] font-semibold text-[#0D2554]">Cards</span>
+          </div>
+          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
+            <Landmark className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
+            <span className="text-[11px] font-semibold text-[#0D2554]">Netbanking</span>
+          </div>
+          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
+            <Wallet className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
+            <span className="text-[11px] font-semibold text-[#0D2554]">Wallets</span>
+          </div>
+        </div>
+
+        {(resolvedCustomerName || resolvedCustomerEmail || prefillContact) && (
+          <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-2.5 text-[11.5px] text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+            {resolvedCustomerName && (
+              <span>
+                Name: <strong className="text-[#0D2554]">{resolvedCustomerName}</strong>
               </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-[#0D2554]">UPI Apps</span>
-                  <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200/70">
-                    Recommended
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">PhonePe, Google Pay, Paytm</p>
-              </div>
-            </div>
-            <ChevronDown
-              className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
-                activeTab === 'upi-apps' ? 'rotate-180 text-[#1662D4]' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {activeTab === 'upi-apps' && (
-            <div className="px-4 pb-4 pt-1 sm:px-5">
-              <div className="grid grid-cols-3 gap-2.5">
-                {(['PhonePe', 'Google Pay', 'Paytm'] as UpiAppId[]).map((app) => {
-                  const selected = selectedUpiApp === app;
-                  return (
-                    <button
-                      key={app}
-                      type="button"
-                      onClick={() => setSelectedUpiApp(app)}
-                      aria-pressed={selected}
-                      className={`relative flex flex-col items-center justify-center gap-2 rounded-xl border-2 p-3 transition-all cursor-pointer ${
-                        selected
-                          ? 'border-[#1662D4] bg-blue-50/50 shadow-2xs'
-                          : 'border-slate-200 bg-white hover:border-blue-300'
-                      }`}
-                    >
-                      {selected && (
-                        <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#1662D4] text-white">
-                          <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
-                        </span>
-                      )}
-                      <UpiAppBadge app={app} />
-                      <span className="text-xs font-bold text-[#0D2554]">{app}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Option 2: Scan & Pay QR Code */}
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('qr');
-              setPaymentError(null);
-            }}
-            aria-expanded={activeTab === 'qr'}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 sm:px-5 text-left hover:bg-slate-50/60 transition-colors cursor-pointer"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                  activeTab === 'qr'
-                    ? 'bg-blue-50 text-[#1662D4]'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                <QrCode className="h-4.5 w-4.5" aria-hidden="true" />
+            )}
+            {resolvedCustomerEmail && (
+              <span>
+                Email: <strong className="text-[#0D2554]">{resolvedCustomerEmail}</strong>
               </span>
-              <div className="min-w-0">
-                <span className="text-sm font-bold text-[#0D2554]">Scan &amp; Pay QR Code</span>
-                <p className="text-[11px] text-slate-500">Instant payment using any UPI scanner</p>
-              </div>
-            </div>
-            <ChevronDown
-              className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
-                activeTab === 'qr' ? 'rotate-180 text-[#1662D4]' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {activeTab === 'qr' && (
-            <div className="px-4 pb-5 pt-2 sm:px-5 text-center space-y-3">
-              <ScannableUpiQrGraphic />
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-[#0D2554]">
-                  Scan using any UPI app (PhonePe, GPay, Paytm)
-                </p>
-                <p className="text-xs text-slate-600">
-                  Payable Amount:{' '}
-                  <strong className="font-mono text-sm font-extrabold text-[#1662D4]">
-                    ₹{totalAmount}
-                  </strong>
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Option 3: Enter UPI ID */}
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('upi-id');
-              setPaymentError(null);
-            }}
-            aria-expanded={activeTab === 'upi-id'}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 sm:px-5 text-left hover:bg-slate-50/60 transition-colors cursor-pointer"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                  activeTab === 'upi-id'
-                    ? 'bg-blue-50 text-[#1662D4]'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                <AtSign className="h-4.5 w-4.5" aria-hidden="true" />
+            )}
+            {prefillContact && (
+              <span>
+                Phone: <strong className="font-mono text-[#0D2554]">{prefillContact}</strong>
               </span>
-              <div className="min-w-0">
-                <span className="text-sm font-bold text-[#0D2554]">Enter UPI ID</span>
-                <p className="text-[11px] text-slate-500">yourname@ybl, @okicici, @paytm</p>
-              </div>
-            </div>
-            <ChevronDown
-              className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
-                activeTab === 'upi-id' ? 'rotate-180 text-[#1662D4]' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {activeTab === 'upi-id' && (
-            <div className="px-4 pb-4 pt-1 sm:px-5 space-y-2">
-              <label htmlFor="upi-id-input" className="block text-xs font-semibold text-slate-700">
-                UPI ID / VPA
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="upi-id-input"
-                  type="text"
-                  value={upiId}
-                  onChange={(e) => {
-                    setUpiId(e.target.value);
-                    setUpiVerified(false);
-                    setUpiError(null);
-                    setPaymentError(null);
-                  }}
-                  placeholder="yourname@ybl / @okicici"
-                  className="h-10.5 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0D2554] placeholder:text-slate-400 focus:border-[#1662D4] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleVerifyUpi}
-                  className={`inline-flex h-10.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold transition-colors cursor-pointer ${
-                    upiVerified
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                      : 'bg-blue-50 text-[#1662D4] border border-blue-200 hover:bg-blue-100'
-                  }`}
-                >
-                  {upiVerified ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Verified</span>
-                    </>
-                  ) : (
-                    <span>Verify</span>
-                  )}
-                </button>
-              </div>
-              {upiError && <p className="text-xs font-medium text-red-600">{upiError}</p>}
-              {upiVerified && (
-                <p className="text-xs font-medium text-emerald-700">
-                  UPI ID verified and ready for instant payment.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Option 4: Credit / Debit Card */}
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('card');
-              setPaymentError(null);
-            }}
-            aria-expanded={activeTab === 'card'}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 sm:px-5 text-left hover:bg-slate-50/60 transition-colors cursor-pointer"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                  activeTab === 'card'
-                    ? 'bg-blue-50 text-[#1662D4]'
-                    : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                <CreditCard className="h-4.5 w-4.5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <span className="text-sm font-bold text-[#0D2554]">Credit / Debit Card</span>
-                <p className="text-[11px] text-slate-500">Visa, Mastercard, RuPay</p>
-              </div>
-            </div>
-            <ChevronDown
-              className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
-                activeTab === 'card' ? 'rotate-180 text-[#1662D4]' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {activeTab === 'card' && (
-            <div className="px-4 pb-4 pt-1 sm:px-5 space-y-3">
-              <div>
-                <label htmlFor="card-number" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Card Number
-                </label>
-                <input
-                  id="card-number"
-                  type="text"
-                  inputMode="numeric"
-                  value={cardNumber}
-                  onChange={(e) => {
-                    setCardNumber(formatCardNumber(e.target.value));
-                    setPaymentError(null);
-                  }}
-                  placeholder="1234 5678 9012 3456"
-                  className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-[#0D2554] placeholder:text-slate-400 focus:border-[#1662D4] focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="card-expiry" className="block text-xs font-semibold text-slate-700 mb-1">
-                    Expiry (MM/YY)
-                  </label>
-                  <input
-                    id="card-expiry"
-                    type="text"
-                    inputMode="numeric"
-                    value={cardExpiry}
-                    onChange={(e) => {
-                      setCardExpiry(formatExpiry(e.target.value));
-                      setPaymentError(null);
-                    }}
-                    placeholder="MM/YY"
-                    className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-[#0D2554] placeholder:text-slate-400 focus:border-[#1662D4] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="card-cvv" className="block text-xs font-semibold text-slate-700 mb-1">
-                    CVV
-                  </label>
-                  <input
-                    id="card-cvv"
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={4}
-                    value={cardCvv}
-                    onChange={(e) => {
-                      setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4));
-                      setPaymentError(null);
-                    }}
-                    placeholder="•••"
-                    className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-[#0D2554] placeholder:text-slate-400 focus:border-[#1662D4] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="card-holder" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Cardholder Name
-                </label>
-                <input
-                  id="card-holder"
-                  type="text"
-                  value={cardName}
-                  onChange={(e) => {
-                    setCardName(e.target.value);
-                    setPaymentError(null);
-                  }}
-                  placeholder="Name as printed on card"
-                  className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0D2554] placeholder:text-slate-400 focus:border-[#1662D4] focus:outline-none"
-                />
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </section>
 
-      {/* Inline Payment Validation Error */}
+      {/* Inline Payment Error */}
       {paymentError && (
         <div
           role="alert"
@@ -831,12 +638,41 @@ export const PaymentGatewayCheckout: React.FC = () => {
       {/* 3. Bottom Full-Width Pay Button */}
       <button
         type="button"
-        onClick={handlePayNow}
-        className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-[15px] font-bold text-white shadow-md shadow-blue-600/25 hover:bg-[#124FAD] active:scale-[0.99] transition-all cursor-pointer"
+        disabled={isCreatingOrder}
+        onClick={() => void handlePayWithRazorpay()}
+        className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-[15px] font-bold text-white shadow-md shadow-blue-600/25 hover:bg-[#124FAD] disabled:opacity-65 active:scale-[0.99] transition-all cursor-pointer"
       >
-        <ShieldCheck className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-        <span>Pay ₹{totalAmount} Securely →</span>
+        {isCreatingOrder ? (
+          <>
+            <Loader2 className="h-4.5 w-4.5 shrink-0 animate-spin" aria-hidden="true" />
+            <span>Opening Razorpay Checkout...</span>
+          </>
+        ) : (
+          <>
+            <ShieldCheck className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+            <span>Pay ₹{totalAmount} Securely →</span>
+          </>
+        )}
       </button>
+
+      {/* Floating Error Toast */}
+      {toastMessage && (
+        <div
+          role="alert"
+          className="fixed bottom-24 md:bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-start gap-2.5 rounded-xl border border-red-200 bg-[#0F172A] px-4 py-3 text-xs font-medium text-white shadow-xl"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+          <span className="flex-1 leading-relaxed">{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            aria-label="Dismiss payment message"
+            className="shrink-0 text-slate-400 hover:text-white transition-colors cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

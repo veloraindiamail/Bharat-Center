@@ -93,8 +93,10 @@ export interface MockParentOrder {
   customerDistrict: string;
   totalSnapshotInr: number;
   paymentProvider: string;
-  paymentStatus: 'Verified Paid' | 'Payment Pending';
+  paymentStatus: 'Paid' | 'Verified Paid' | 'Payment Pending';
   paymentReference: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   receiptRef: string;
   children: MockChildServiceOrder[];
 }

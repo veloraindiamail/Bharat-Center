@@ -501,6 +501,8 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
       parentApplicantMobile: parent.applicantMobile,
       paymentProvider: parent.paymentProvider,
       paymentStatus: parent.paymentStatus,
+      razorpayOrderId: parent.razorpayOrderId,
+      razorpayPaymentId: parent.razorpayPaymentId,
       customerState: parent.customerState,
       customerDistrict: parent.customerDistrict,
       createdAt: parent.createdAt,
@@ -621,7 +623,14 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
                     <span className="font-mono text-slate-500">
                       Parent: {selectedOverviewOrder.parentOrderId}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200/70">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold border ${
+                        selectedOverviewOrder.paymentStatus === 'Paid' ||
+                        selectedOverviewOrder.paymentStatus === 'Verified Paid'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                          : 'bg-amber-50 text-amber-700 border-amber-200/70'
+                      }`}
+                    >
                       <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>{selectedOverviewOrder.paymentStatus}</span>
                     </span>
@@ -633,6 +642,14 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
                     <span className="font-mono">{selectedOverviewOrder.createdAt}</span>
                     <span>·</span>
                     <span>Paid via {selectedOverviewOrder.paymentProvider}</span>
+                    {selectedOverviewOrder.razorpayPaymentId && (
+                      <>
+                        <span>·</span>
+                        <span className="font-mono font-semibold text-slate-700">
+                          Razorpay ID: {selectedOverviewOrder.razorpayPaymentId}
+                        </span>
+                      </>
+                    )}
                     <span>·</span>
                     <span>
                       {selectedOverviewOrder.customerDistrict}, {selectedOverviewOrder.customerState}
@@ -1362,6 +1379,22 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
                                 · {item.customerDistrict}, {item.customerState}
                               </span>
                               <span>· Paid via {item.paymentProvider}</span>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold border ${
+                                  item.paymentStatus === 'Paid' ||
+                                  item.paymentStatus === 'Verified Paid'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200/70'
+                                }`}
+                              >
+                                <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span>{item.paymentStatus}</span>
+                              </span>
+                              {item.razorpayPaymentId && (
+                                <span className="font-mono text-[11px] font-semibold text-slate-700">
+                                  · {item.razorpayPaymentId}
+                                </span>
+                              )}
                             </p>
 
                             <div className="flex flex-wrap items-center gap-2">
@@ -1563,9 +1596,20 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
                       <span className="font-mono text-xs font-bold text-[#2563EB]">
                         {item.id} · {pick(item.serviceTitle)}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200/70">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold border ${
+                          item.paymentStatus === 'Paid' || item.paymentStatus === 'Verified Paid'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                            : 'bg-amber-50 text-amber-700 border-amber-200/70'
+                        }`}
+                      >
                         ₹{item.feeSnapshotInr} · {item.paymentStatus}
                       </span>
+                      {item.razorpayPaymentId && (
+                        <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
+                          {item.razorpayPaymentId}
+                        </span>
+                      )}
                     </div>
                     {renderStatusControls(item.parentOrderId, item.id, item.status)}
                   </div>

@@ -170,6 +170,8 @@ function serializeParentOrderForFirestore(order: MockParentOrder) {
     paymentProvider: order.paymentProvider,
     paymentStatus: order.paymentStatus,
     paymentReference: order.paymentReference,
+    razorpayOrderId: order.razorpayOrderId,
+    razorpayPaymentId: order.razorpayPaymentId,
     receiptRef: order.receiptRef,
     children: budgetedChildren,
   });
@@ -212,8 +214,22 @@ function deserializeFirestoreOrder(
       totalSnapshotInr: Number(data.totalSnapshotInr ?? data.fee ?? 0),
       paymentProvider: String(data.paymentProvider || data.paymentMode || 'UPI'),
       paymentStatus:
-        data.paymentStatus === 'Payment Pending' ? 'Payment Pending' : 'Verified Paid',
-      paymentReference: String(data.paymentReference || `FS-${docId.slice(0, 8).toUpperCase()}`),
+        data.paymentStatus === 'Payment Pending'
+          ? 'Payment Pending'
+          : data.paymentStatus === 'Paid'
+            ? 'Paid'
+            : 'Verified Paid',
+      paymentReference: String(
+        data.razorpayPaymentId || data.paymentReference || `FS-${docId.slice(0, 8).toUpperCase()}`
+      ),
+      razorpayOrderId:
+        typeof data.razorpayOrderId === 'string' && data.razorpayOrderId.trim()
+          ? data.razorpayOrderId.trim()
+          : undefined,
+      razorpayPaymentId:
+        typeof data.razorpayPaymentId === 'string' && data.razorpayPaymentId.trim()
+          ? data.razorpayPaymentId.trim()
+          : undefined,
       receiptRef: String(data.receiptRef || `RCPT-${orderId.replace(/\D/g, '') || '1000'}`),
       children,
     };
@@ -258,8 +274,23 @@ function deserializeFirestoreOrder(
     customerDistrict: String(data.customerDistrict || 'Lucknow'),
     totalSnapshotInr: fee,
     paymentProvider: String(data.paymentMode || data.paymentProvider || 'UPI'),
-    paymentStatus: 'Verified Paid',
-    paymentReference: String(data.paymentReference || `FS-${docId.slice(0, 8).toUpperCase()}`),
+    paymentStatus:
+      data.paymentStatus === 'Payment Pending'
+        ? 'Payment Pending'
+        : data.paymentStatus === 'Paid'
+          ? 'Paid'
+          : 'Verified Paid',
+    paymentReference: String(
+      data.razorpayPaymentId || data.paymentReference || `FS-${docId.slice(0, 8).toUpperCase()}`
+    ),
+    razorpayOrderId:
+      typeof data.razorpayOrderId === 'string' && data.razorpayOrderId.trim()
+        ? data.razorpayOrderId.trim()
+        : undefined,
+    razorpayPaymentId:
+      typeof data.razorpayPaymentId === 'string' && data.razorpayPaymentId.trim()
+        ? data.razorpayPaymentId.trim()
+        : undefined,
     receiptRef: String(data.receiptRef || `RCPT-${orderId}`),
     children: [
       {
