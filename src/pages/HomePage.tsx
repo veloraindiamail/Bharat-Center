@@ -11,9 +11,10 @@ import {
   ShieldCheck,
   Zap,
 } from 'lucide-react';
-import {MOCK_SERVICE_CATEGORIES, type CategorySlug} from '../data/mockCatalogue';
+import {type CategorySlug} from '../data/mockCatalogue';
 import {MOCK_FAQS, MOCK_PARENT_ORDERS} from '../data/mockPreviewData';
 import {useLocalization} from '../i18n/LocalizationContext';
+import {usePreviewState} from '../context/PreviewStateContext';
 import {BrandMark} from '../components/BrandMark';
 import {ServiceCategoryIcon} from '../components/ServiceCategoryIcon';
 
@@ -151,6 +152,7 @@ const ServiceTileVector: React.FC<{id: CategorySlug | 'all-services'}> = ({id}) 
 
 export const HomePage: React.FC = () => {
   const {pick} = useLocalization();
+  const {serviceCategories} = usePreviewState();
   const navigate = useNavigate();
 
   // Search state
@@ -170,7 +172,7 @@ export const HomePage: React.FC = () => {
     if (!q) return [];
 
     const results: SearchResultItem[] = [];
-    for (const cat of MOCK_SERVICE_CATEGORIES) {
+    for (const cat of serviceCategories) {
       const catTitle = pick(cat.title);
       const catMatch =
         cat.title.en.toLowerCase().includes(q) ||
@@ -201,7 +203,7 @@ export const HomePage: React.FC = () => {
       }
     }
     return results.slice(0, 6);
-  }, [searchQuery, pick]);
+  }, [searchQuery, pick, serviceCategories]);
 
   const handleHeroSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

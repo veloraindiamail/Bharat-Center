@@ -1,8 +1,9 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
 import {Search, X} from 'lucide-react';
-import {MOCK_SERVICE_CATEGORIES, type CategorySlug} from '../data/mockCatalogue';
+import {type CategorySlug} from '../data/mockCatalogue';
 import {useLocalization} from '../i18n/LocalizationContext';
+import {usePreviewState} from '../context/PreviewStateContext';
 import {ServiceCategoryIcon} from './ServiceCategoryIcon';
 
 type ServiceGroupFilter = 'all' | 'identity' | 'finance' | 'travel';
@@ -26,6 +27,7 @@ interface ServicePillGridProps {
  */
 export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false}) => {
   const {t, pick} = useLocalization();
+  const {serviceCategories} = usePreviewState();
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
   const [query, setQuery] = useState(urlQuery);
@@ -46,7 +48,7 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
 
   const filteredCategories = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return MOCK_SERVICE_CATEGORIES.filter((cat) => {
+    return serviceCategories.filter((cat) => {
       if (activeGroup !== 'all' && CATEGORY_GROUP_MAP[cat.slug] !== activeGroup) {
         return false;
       }
@@ -62,7 +64,7 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
         .toLowerCase();
       return searchable.includes(q);
     });
-  }, [query, activeGroup]);
+  }, [query, activeGroup, serviceCategories]);
 
   return (
     <div className={compact ? 'space-y-3.5' : 'space-y-4'}>

@@ -23,11 +23,7 @@ import {
   UserPlus,
   Wallet,
 } from 'lucide-react';
-import {
-  findCategoryBySlug,
-  findSubServiceBySlugs,
-  type CategorySlug,
-} from '../data/mockCatalogue';
+import {type CategorySlug} from '../data/mockCatalogue';
 import {
   OTP_COORDINATION_NOTICE,
   SERVICE_DETAIL_CONTENT,
@@ -228,7 +224,8 @@ const FALLBACK_TONES: BadgeTone[] = ['blue', 'amber', 'teal', 'purple'];
 export const CategoryDetailPage: React.FC = () => {
   const {categorySlug = ''} = useParams();
   const {locale, t, pick} = useLocalization();
-  const category = findCategoryBySlug(categorySlug);
+  const {serviceCategories} = usePreviewState();
+  const category = serviceCategories.find((c) => c.slug === categorySlug);
 
   if (!category) {
     return (
@@ -381,6 +378,7 @@ export const ServiceDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const {locale, t, pick} = useLocalization();
   const {
+    serviceCategories,
     addToBasket,
     isInBasket,
     authUser,
@@ -388,7 +386,9 @@ export const ServiceDetailPage: React.FC = () => {
     setPendingServiceToApply,
   } = usePreviewState();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const match = findSubServiceBySlugs(categorySlug, serviceSlug);
+  const foundCategory = serviceCategories.find((c) => c.slug === categorySlug);
+  const foundService = foundCategory?.subServices.find((s) => s.slug === serviceSlug);
+  const match = foundCategory && foundService ? {category: foundCategory, service: foundService} : null;
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -418,7 +418,9 @@ export const ServiceDetailPage: React.FC = () => {
   const pageTitle =
     locale === 'en' && content?.displayTitle ? content.displayTitle : pick(service.title);
   const requiredDocsList =
-    content?.requiredDocuments ?? service.requiredDocuments.map((doc) => pick(doc.label));
+    service.requiredDocuments.length > 0
+      ? service.requiredDocuments.map((doc) => pick(doc.label))
+      : content?.requiredDocuments ?? [];
   const mandatorySubtitle =
     content?.mandatoryLine ??
     `${requiredDocsList.length} ${

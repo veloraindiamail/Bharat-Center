@@ -92,6 +92,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
   const {
     authUser,
     customerProfile,
+    allServices,
     basket,
     removeFromBasket,
     pendingApplicationDraft,
@@ -105,13 +106,32 @@ export const PaymentGatewayCheckout: React.FC = () => {
   const [completedOrder, setCompletedOrder] = useState<MockParentOrder | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  const resolveLiveService = (fallback: (typeof basket)[number]) => {
+    const live = allServices.find((s) => s.id === fallback.id);
+    if (!live) return fallback;
+    return {
+      ...fallback,
+      title: live.title,
+      placeholderAssistanceFeeInr: live.placeholderAssistanceFeeInr,
+      teamEtaLabel: live.teamEtaLabel,
+      requiredDocuments: live.requiredDocuments,
+    };
+  };
+
   // Determine checkout items: prioritize the active application draft if present; otherwise use basket
+  // Always resolve the latest Firestore fee (falling back cleanly to draft/basket while loading)
   const isFromApplication = Boolean(pendingApplicationDraft);
-  const checkoutItems = pendingApplicationDraft ? [pendingApplicationDraft.service] : basket;
+  const liveDraft = pendingApplicationDraft
+    ? {
+        ...pendingApplicationDraft,
+        service: resolveLiveService(pendingApplicationDraft.service),
+      }
+    : null;
+  const checkoutItems = liveDraft ? [liveDraft.service] : basket.map(resolveLiveService);
   const totalAmount = checkoutItems.reduce((sum, s) => sum + s.placeholderAssistanceFeeInr, 0);
 
-  const primaryServiceName = pendingApplicationDraft
-    ? pendingApplicationDraft.pageTitle
+  const primaryServiceName = liveDraft
+    ? pick(liveDraft.service.title)
     : checkoutItems.length === 1
       ? pick(checkoutItems[0].title)
       : `${checkoutItems.length} Services Selected`;
@@ -272,7 +292,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
             }
 
             const created = placePaidOrder({
-              draft: pendingApplicationDraft,
+              draft: liveDraft,
               applicantMobile: resolvedApplicantMobile,
               customerName: resolvedCustomerName || undefined,
               customerEmail: resolvedCustomerEmail || undefined,

@@ -15,16 +15,19 @@ import {
   Info,
   LogOut,
   Megaphone,
+  Pencil,
   Phone,
   PhoneCall,
+  Plus,
   RefreshCw,
   Search,
   Shield,
   SlidersHorizontal,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
-import {MOCK_SERVICE_CATEGORIES} from '../data/mockCatalogue';
+import {type SubServiceOption} from '../data/mockCatalogue';
 import type {OrderStatus, UploadedOrderDocument} from '../data/mockPreviewData';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
@@ -32,6 +35,7 @@ import {AdminLayout} from '../components/LayoutShells';
 import {StatusLabel} from '../components/StatusLabel';
 import {AdminAnalyticsSection} from '../components/AdminAnalyticsSection';
 import {AdminAuthGate} from '../components/AdminAuthGate';
+import {DeleteServiceDialog, ServiceEditorModal} from '../components/AdminServiceModals';
 
 type TimeFilterOption = 'all' | '1h' | 'today' | '1w' | '1m' | 'custom';
 
@@ -269,6 +273,9 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
     supportRequests,
     toggleSupportRequestResolved,
     registeredUsers,
+    allServiceCategories,
+    saveServiceItem,
+    deleteServiceItem,
     firestoreNotice,
     clearFirestoreNotice,
   } = usePreviewState();
@@ -284,6 +291,13 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
   const [broadcastModalOpen, setBroadcastModalOpen] = useState(false);
   const [broadcastNotice, setBroadcastNotice] = useState<string>(() => loadBroadcastNotice());
   const [broadcastDraft, setBroadcastDraft] = useState<string>(() => loadBroadcastNotice());
+  const [serviceModalOpen, setServiceModalOpen] = useState(false);
+  const [serviceModalMode, setServiceModalMode] = useState<'create' | 'edit'>('create');
+  const [editingService, setEditingService] = useState<SubServiceOption | null>(null);
+  const [deletingServiceCtx, setDeletingServiceCtx] = useState<{
+    service: SubServiceOption;
+    categoryCode: string;
+  } | null>(null);
   const [adminToast, setAdminToast] = useState<string | null>(null);
   const filterMenuRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -1725,37 +1739,108 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
         )}
 
         {section === 'services' && (
-          <div className="fintech-card rounded-2xl overflow-x-auto">
-            <div className="px-5 py-4 border-b border-slate-100">
-              <h2 className="text-sm font-bold text-[#0F172A]">Service Catalogue &amp; Pricing</h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Manage assistance fees, document checklists, team ETAs, and active status for every service option.
-              </p>
+          <div className="fintech-card rounded-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-[#0F172A]">Service Catalogue &amp; Pricing</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Manage assistance fees, document checklists, team ETAs, and active status synced live with Firestore.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setServiceModalMode('create');
+                  setEditingService(null);
+                  setServiceModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1662D4] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#124FAD] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Add New Service</span>
+              </button>
             </div>
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Category</th>
-                  <th className="px-5 py-3 font-semibold">Sub-Service</th>
-                  <th className="px-5 py-3 font-semibold">Team ETA</th>
-                  <th className="px-5 py-3 font-semibold text-right">Assistance Fee</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {MOCK_SERVICE_CATEGORIES.flatMap((cat) =>
-                  cat.subServices.map((srv) => (
-                    <tr key={srv.id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3 font-mono font-semibold text-[#2563EB]">{cat.code}</td>
-                      <td className="px-5 py-3 text-[#0F172A]">{pick(srv.title)}</td>
-                      <td className="px-5 py-3 text-slate-600">{pick(srv.teamEtaLabel)}</td>
-                      <td className="px-5 py-3 text-right font-mono font-semibold text-[#0F172A] tabular-nums">
-                        ₹{srv.placeholderAssistanceFeeInr}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                  <tr>
+                    <th className="px-5 py-3 font-semibold">Category</th>
+                    <th className="px-5 py-3 font-semibold">Sub-Service</th>
+                    <th className="px-5 py-3 font-semibold">Team ETA</th>
+                    <th className="px-5 py-3 font-semibold">Status</th>
+                    <th className="px-5 py-3 font-semibold text-right">Assistance Fee</th>
+                    <th className="px-5 py-3 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {allServiceCategories.flatMap((cat) =>
+                    cat.subServices.map((srv) => {
+                      const isActive = srv.active !== false;
+                      return (
+                        <tr
+                          key={srv.id}
+                          className={`hover:bg-slate-50/70 ${!isActive ? 'opacity-65' : ''}`}
+                        >
+                          <td className="px-5 py-3 font-mono font-semibold text-[#2563EB] whitespace-nowrap">
+                            {cat.code}
+                          </td>
+                          <td className="px-5 py-3 text-[#0F172A]">
+                            <p className="font-semibold">{pick(srv.title)}</p>
+                            <p className="text-[11px] text-slate-400">
+                              {srv.requiredDocuments.length}{' '}
+                              {srv.requiredDocuments.length === 1 ? 'document' : 'documents'}
+                            </p>
+                          </td>
+                          <td className="px-5 py-3 text-slate-600">{pick(srv.teamEtaLabel)}</td>
+                          <td className="px-5 py-3 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
+                                isActive
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {isActive ? 'Active' : 'Inactive'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-right font-mono font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
+                            ₹{srv.placeholderAssistanceFeeInr}
+                          </td>
+                          <td className="px-5 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setServiceModalMode('edit');
+                                  setEditingService(srv);
+                                  setServiceModalOpen(true);
+                                }}
+                                aria-label={`Edit ${srv.title.en}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-[#1662D4] transition-colors cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" aria-hidden="true" />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeletingServiceCtx({service: srv, categoryCode: cat.code})
+                                }
+                                aria-label={`Delete ${srv.title.en}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:border-red-300 hover:bg-red-100 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -2051,6 +2136,37 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
           </form>
         </div>
       )}
+
+      {/* Add / Edit Service Modal */}
+      <ServiceEditorModal
+        isOpen={serviceModalOpen}
+        mode={serviceModalMode}
+        initialService={editingService}
+        onClose={() => {
+          setServiceModalOpen(false);
+          setEditingService(null);
+        }}
+        onSave={async (service, isNew) => {
+          await saveServiceItem(service, isNew);
+          showAdminToast(
+            isNew
+              ? `"${service.title.en}" added to Firestore.`
+              : `"${service.title.en}" updated in Firestore.`
+          );
+        }}
+      />
+
+      {/* Delete Service Confirmation Dialog */}
+      <DeleteServiceDialog
+        service={deletingServiceCtx?.service ?? null}
+        categoryCode={deletingServiceCtx?.categoryCode ?? ''}
+        onCancel={() => setDeletingServiceCtx(null)}
+        onConfirm={async (serviceId) => {
+          const name = deletingServiceCtx?.service.title.en ?? 'Service';
+          await deleteServiceItem(serviceId);
+          showAdminToast(`"${name}" deleted from Firestore.`);
+        }}
+      />
 
       {/* Subtle Toast Confirmation */}
       {adminToast && (

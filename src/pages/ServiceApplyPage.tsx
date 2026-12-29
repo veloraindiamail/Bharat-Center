@@ -12,7 +12,6 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-import {findSubServiceBySlugs} from '../data/mockCatalogue';
 import {
   APPLICATION_NOTE_BULLETS,
   SERVICE_APPLICATION_FORM_CONFIG,
@@ -41,12 +40,15 @@ export const ServiceApplyPage: React.FC = () => {
     customerProfile,
     profileLoading,
     isProfileComplete,
+    serviceCategories,
     setPendingServiceToApply,
     addToBasket,
     setPendingApplicationDraft,
   } = usePreviewState();
 
-  const match = findSubServiceBySlugs(categorySlug, serviceSlug);
+  const foundCategory = serviceCategories.find((c) => c.slug === categorySlug);
+  const foundService = foundCategory?.subServices.find((s) => s.slug === serviceSlug);
+  const match = foundCategory && foundService ? {category: foundCategory, service: foundService} : null;
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const [uploadedFiles, setUploadedFiles] = useState<Record<string, UploadedFileInfo>>({});
@@ -162,13 +164,16 @@ export const ServiceApplyPage: React.FC = () => {
 
   const pageTitle = config?.pageTitle ?? `${pick(service.title)} Apply`;
   const uploadSlots: UploadSlotConfig[] =
-    config?.uploads ??
-    service.requiredDocuments.map((doc) => ({
-      id: doc.id,
-      label: `Upload ${pick(doc.label)}`,
-      optional: !doc.required,
-      hint: doc.formats,
-    }));
+    service.requiredDocuments.length > 0
+      ? service.requiredDocuments.map((doc) => ({
+          id: doc.id,
+          label: pick(doc.label).toLowerCase().startsWith('upload ')
+            ? pick(doc.label)
+            : `Upload ${pick(doc.label)}`,
+          optional: !doc.required,
+          hint: doc.formats,
+        }))
+      : config?.uploads ?? [];
   const additionalFields: AdditionalFieldConfig[] = config?.fields ?? [];
 
   const handleFileSelect = (slotId: string, file: File | null) => {

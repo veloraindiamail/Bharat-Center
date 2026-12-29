@@ -1,4 +1,4 @@
-import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {onAuthStateChanged, signOut, type User} from 'firebase/auth';
 import {auth} from '../firebase';
 import {
@@ -6,7 +6,7 @@ import {
   checkAdminSessionOnInitialLoad,
   isAuthorizedAdmin,
 } from '../components/AdminAuthGate';
-import type {SubServiceOption} from '../data/mockCatalogue';
+import type {ServiceCategory, SubServiceOption} from '../data/mockCatalogue';
 import {
   MOCK_NOTIFICATIONS,
   MOCK_SAVED_DOCUMENTS,
@@ -32,18 +32,26 @@ import {
 } from '../data/orderRepository';
 import {
   DEFAULT_SUPPORT_REQUESTS,
+  buildServiceCategoriesFromList,
   createOrderInFirestore,
+  createServiceInFirestore,
   createSupportRequestInFirestore,
+  deleteServiceInFirestore,
+  getDefaultFlatServices,
   getUserProfileFromFirestore,
   saveUserProfileToFirestore,
+  seedServicesIfEmpty,
   subscribeToFirestoreOrders,
+  subscribeToFirestoreServices,
   subscribeToFirestoreUsers,
   subscribeToSupportRequests,
   updateOrderInFirestore,
+  updateServiceInFirestore,
   updateSupportRequestResolvedInFirestore,
 } from '../data/firestoreService';
 
 const SUPPORT_CACHE_KEY = 'bharat_center_support_requests_v1';
+const SERVICES_CACHE_KEY = 'bharat_center_services_v1';
 const PENDING_SERVICE_STORAGE_KEY = 'bharat_center_pending_service_v1';
 const RETURN_PAGE_STORAGE_KEY = 'bharat_center_return_page_v1';
 const CUSTOMER_PROFILE_CACHE_KEY = 'bharat_center_customer_profile_v1';
@@ -152,6 +160,30 @@ function saveCachedSupportRequests(items: SupportCallbackRequest[]): void {
   }
 }
 
+function loadCachedServices(): SubServiceOption[] {
+  if (typeof window === 'undefined') return getDefaultFlatServices();
+  try {
+    const raw = window.localStorage.getItem(SERVICES_CACHE_KEY);
+    if (!raw) return getDefaultFlatServices();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed as SubServiceOption[];
+    }
+    return getDefaultFlatServices();
+  } catch {
+    return getDefaultFlatServices();
+  }
+}
+
+function saveCachedServices(items: SubServiceOption[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SERVICES_CACHE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 function isSyntheticMobileEmail(email?: string | null): boolean {
   if (!email) return true;
   const lower = email.toLowerCase();
@@ -183,6 +215,13 @@ interface PreviewStateContextValue {
   returnPage: string;
   setReturnPage: (path: string) => void;
   registeredUsers: CustomerUserProfile[];
+  allServices: SubServiceOption[];
+  services: SubServiceOption[];
+  allServiceCategories: ServiceCategory[];
+  serviceCategories: ServiceCategory[];
+  servicesLoading: boolean;
+  saveServiceItem: (service: SubServiceOption, isNew: boolean) => Promise<void>;
+  deleteServiceItem: (serviceId: string) => Promise<void>;
   orders: MockParentOrder[];
   placePaidOrder: (input: Omit<CreatePaidOrderInput, 'basketServices'>) => MockParentOrder;
   updateChildOrderStatus: (
@@ -236,6 +275,8 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
   );
   const [returnPage, setReturnPageState] = useState<string>(() => loadReturnPage());
   const [registeredUsers, setRegisteredUsers] = useState<CustomerUserProfile[]>([]);
+  const [allServices, setAllServices] = useState<SubServiceOption[]>(() => loadCachedServices());
+  const [servicesLoading, setServicesLoading] = useState<boolean>(true);
 
   const [orders, setOrders] = useState<MockParentOrder[]>(() => loadOrders());
   const [supportRequests, setSupportRequests] = useState<SupportCallbackRequest[]>(() =>
@@ -471,6 +512,23 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
       }
     );
 
+    const unsubscribeServices = subscribeToFirestoreServices(
+      (liveServices, isEmpty) => {
+        if (isEmpty) {
+          void seedServicesIfEmpty();
+          setServicesLoading(false);
+          return;
+        }
+        setAllServices(liveServices);
+        saveCachedServices(liveServices);
+        setServicesLoading(false);
+      },
+      () => {
+        setAllServices((prev) => (prev.length > 0 ? prev : loadCachedServices()));
+        setServicesLoading(false);
+      }
+    );
+
     let unsubscribeUsers: (() => void) | null = null;
     if (isAuthorizedAdmin(authUser)) {
       unsubscribeUsers = subscribeToFirestoreUsers(
@@ -488,9 +546,50 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
     return () => {
       unsubscribeOrders();
       unsubscribeSupport();
+      unsubscribeServices();
       unsubscribeUsers?.();
     };
   }, [authUser]);
+
+  const saveServiceItem = useCallback(async (service: SubServiceOption, isNew: boolean) => {
+    if (isNew) {
+      await createServiceInFirestore(service);
+    } else {
+      await updateServiceInFirestore(service);
+    }
+    setAllServices((prev) => {
+      const exists = prev.some((item) => item.id === service.id);
+      const next = exists
+        ? prev.map((item) => (item.id === service.id ? service : item))
+        : [...prev, service];
+      saveCachedServices(next);
+      return next;
+    });
+  }, []);
+
+  const deleteServiceItem = useCallback(async (serviceId: string) => {
+    await deleteServiceInFirestore(serviceId);
+    setAllServices((prev) => {
+      const next = prev.filter((item) => item.id !== serviceId);
+      saveCachedServices(next);
+      return next;
+    });
+  }, []);
+
+  const services = useMemo(
+    () => allServices.filter((s) => s.active !== false),
+    [allServices]
+  );
+
+  const allServiceCategories = useMemo(
+    () => buildServiceCategoriesFromList(allServices, {activeOnly: false}),
+    [allServices]
+  );
+
+  const serviceCategories = useMemo(
+    () => buildServiceCategoriesFromList(allServices, {activeOnly: true}),
+    [allServices]
+  );
 
   const refreshOrdersFromStorage = useCallback(() => {
     setOrders(loadOrders());
@@ -782,6 +881,13 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
         returnPage,
         setReturnPage,
         registeredUsers,
+        allServices,
+        services,
+        allServiceCategories,
+        serviceCategories,
+        servicesLoading,
+        saveServiceItem,
+        deleteServiceItem,
         orders,
         placePaidOrder,
         updateChildOrderStatus,

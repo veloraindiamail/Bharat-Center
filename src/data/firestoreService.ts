@@ -2,17 +2,28 @@ import {
   Timestamp,
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  limit,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
 import {db} from '../firebase';
+import {
+  MOCK_SERVICE_CATEGORIES,
+  type CategorySlug,
+  type DocumentChecklistItem,
+  type ServiceCategory,
+  type SubServiceOption,
+} from './mockCatalogue';
 import {
   MOCK_PARENT_ORDERS,
   type CustomerUserProfile,
@@ -29,6 +40,7 @@ import {fitDocumentsToFirestoreBudget} from '../utils/imageCompression';
 export const ORDERS_COLLECTION = 'orders';
 export const SUPPORT_REQUESTS_COLLECTION = 'support_requests';
 export const USERS_COLLECTION = 'users';
+export const SERVICES_COLLECTION = 'services';
 
 export const DEFAULT_SUPPORT_REQUESTS: SupportCallbackRequest[] = [
   {
@@ -607,4 +619,317 @@ export function subscribeToFirestoreUsers(
       onError?.(error);
     }
   );
+}
+
+const VALID_CATEGORY_SLUGS: CategorySlug[] = [
+  'pan-card',
+  'voter-id',
+  'passport',
+  'pf-epfo',
+  'gst',
+];
+
+const CATEGORY_ORDER_MAP: Record<CategorySlug, number> = {
+  'pan-card': 1,
+  'voter-id': 2,
+  passport: 3,
+  'pf-epfo': 4,
+  gst: 5,
+};
+
+function normalizeCategorySlug(raw: unknown): CategorySlug {
+  const val = String(raw || '').trim().toLowerCase();
+  if ((VALID_CATEGORY_SLUGS as string[]).includes(val)) {
+    return val as CategorySlug;
+  }
+  return 'pan-card';
+}
+
+export function getDefaultFlatServices(): SubServiceOption[] {
+  return MOCK_SERVICE_CATEGORIES.flatMap((cat) =>
+    cat.subServices.map((srv) => ({
+      ...srv,
+      requiredDocuments: srv.requiredDocuments.map((d) => ({...d})),
+    }))
+  );
+}
+
+export function buildServiceCategoriesFromList(
+  services: SubServiceOption[],
+  options?: {activeOnly?: boolean}
+): ServiceCategory[] {
+  const activeOnly = options?.activeOnly ?? false;
+  const filtered = activeOnly ? services.filter((s) => s.active !== false) : services;
+
+  const grouped = new Map<CategorySlug, SubServiceOption[]>();
+  for (const srv of filtered) {
+    const slug = normalizeCategorySlug(srv.categorySlug);
+    const list = grouped.get(slug) ?? [];
+    list.push(srv);
+    grouped.set(slug, list);
+  }
+
+  return MOCK_SERVICE_CATEGORIES.map((meta) => ({
+    ...meta,
+    subServices: grouped.get(meta.slug) ?? [],
+  })).filter((cat) => !activeOnly || cat.subServices.length > 0);
+}
+
+function serializeServiceForFirestore(service: SubServiceOption, isNew = false) {
+  const catMeta =
+    MOCK_SERVICE_CATEGORIES.find((c) => c.slug === service.categorySlug) ??
+    MOCK_SERVICE_CATEGORIES[0];
+
+  const payload: Record<string, unknown> = {
+    id: service.id,
+    slug: service.slug,
+    categorySlug: service.categorySlug,
+    category: catMeta.title.en,
+    categoryCode: catMeta.code,
+    subService: service.title.en,
+    title: service.title,
+    shortDescription: service.shortDescription,
+    fullDescription: service.fullDescription,
+    eligibility: service.eligibility,
+    requiredDocuments: service.requiredDocuments,
+    informationNeeded: service.informationNeeded,
+    fee: Number(service.placeholderAssistanceFeeInr) || 0,
+    placeholderAssistanceFeeInr: Number(service.placeholderAssistanceFeeInr) || 0,
+    officialChargesNote: service.officialChargesNote,
+    teamEta: service.teamEtaLabel.en,
+    teamEtaLabel: service.teamEtaLabel,
+    limitations: service.limitations,
+    officialPortalLabel: service.officialPortalLabel,
+    officialPortalUrl: service.officialPortalUrl,
+    mayRequireOtpOrCall: Boolean(service.mayRequireOtpOrCall),
+    active: service.active !== false,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (isNew) {
+    payload.createdAt = serverTimestamp();
+  }
+
+  return stripUndefined(payload);
+}
+
+function toBilingual(raw: unknown, fallbackText: string) {
+  if (raw && typeof raw === 'object' && 'en' in raw) {
+    const obj = raw as {en?: unknown; hi?: unknown};
+    const en = String(obj.en ?? fallbackText).trim() || fallbackText;
+    const hi = String(obj.hi ?? en).trim() || en;
+    return {en, hi};
+  }
+  const text = typeof raw === 'string' && raw.trim() ? raw.trim() : fallbackText;
+  return {en: text, hi: text};
+}
+
+function deserializeFirestoreService(
+  docId: string,
+  data: Record<string, unknown>
+): SubServiceOption {
+  const categorySlug = normalizeCategorySlug(data.categorySlug || data.category);
+  const catMeta =
+    MOCK_SERVICE_CATEGORIES.find((c) => c.slug === categorySlug) ?? MOCK_SERVICE_CATEGORIES[0];
+  const fallbackSrv = catMeta.subServices.find((s) => s.id === docId);
+
+  const rawTitleEn =
+    typeof data.subService === 'string' && data.subService.trim()
+      ? data.subService.trim()
+      : fallbackSrv?.title.en || 'Service Option';
+  const title = toBilingual(data.title, rawTitleEn);
+
+  const rawEtaFallback =
+    typeof data.teamEta === 'string' && data.teamEta.trim()
+      ? data.teamEta.trim()
+      : fallbackSrv?.teamEtaLabel.en || '12–24 hours (team-side assistance)';
+  const teamEtaLabel = toBilingual(data.teamEtaLabel, rawEtaFallback);
+
+  const rawFee = data.fee ?? data.placeholderAssistanceFeeInr ?? fallbackSrv?.placeholderAssistanceFeeInr ?? 0;
+  const parsedFee = Number(rawFee);
+  const fee = Number.isFinite(parsedFee) && parsedFee >= 0 ? parsedFee : 0;
+
+  const rawDocs = Array.isArray(data.requiredDocuments) ? data.requiredDocuments : null;
+  const requiredDocuments: DocumentChecklistItem[] = rawDocs
+    ? rawDocs.map((item, idx) => {
+        if (typeof item === 'string') {
+          return {
+            id: `doc-${idx + 1}`,
+            label: {en: item, hi: item},
+            formats: 'PDF, JPG, PNG',
+            maxSizeMb: 5,
+            required: true,
+          };
+        }
+        const rec = (item ?? {}) as Record<string, unknown>;
+        const label = toBilingual(rec.label, `Document ${idx + 1}`);
+        return {
+          id: String(rec.id || `doc-${idx + 1}`),
+          label,
+          formats: String(rec.formats || 'PDF, JPG, PNG'),
+          maxSizeMb: Number(rec.maxSizeMb) > 0 ? Number(rec.maxSizeMb) : 5,
+          required: rec.required !== false,
+        };
+      })
+    : fallbackSrv?.requiredDocuments ?? [];
+
+  const shortDescription = toBilingual(
+    data.shortDescription,
+    fallbackSrv?.shortDescription.en || `Guided online assistance for ${title.en}.`
+  );
+  const fullDescription = toBilingual(
+    data.fullDescription,
+    fallbackSrv?.fullDescription.en || shortDescription.en
+  );
+  const officialChargesNote = toBilingual(
+    data.officialChargesNote,
+    fallbackSrv?.officialChargesNote.en ||
+      'Official portal charges, if applicable, are separate from Bharat Center assistance fees.'
+  );
+
+  const slug =
+    typeof data.slug === 'string' && data.slug.trim()
+      ? data.slug.trim()
+      : fallbackSrv?.slug ||
+        title.en
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') ||
+        docId;
+
+  return {
+    id: String(data.id || docId),
+    slug,
+    categorySlug,
+    title,
+    shortDescription,
+    fullDescription,
+    eligibility: Array.isArray(data.eligibility)
+      ? data.eligibility.map((e) => toBilingual(e, ''))
+      : fallbackSrv?.eligibility ?? [],
+    requiredDocuments,
+    informationNeeded: Array.isArray(data.informationNeeded)
+      ? data.informationNeeded.map((i) => toBilingual(i, ''))
+      : fallbackSrv?.informationNeeded ?? [],
+    placeholderAssistanceFeeInr: fee,
+    officialChargesNote,
+    teamEtaLabel,
+    limitations: Array.isArray(data.limitations)
+      ? data.limitations.map((l) => toBilingual(l, ''))
+      : fallbackSrv?.limitations ?? [],
+    officialPortalLabel:
+      typeof data.officialPortalLabel === 'string' && data.officialPortalLabel.trim()
+        ? data.officialPortalLabel.trim()
+        : fallbackSrv?.officialPortalLabel || `${catMeta.title.en} Official Portal`,
+    officialPortalUrl:
+      typeof data.officialPortalUrl === 'string' && data.officialPortalUrl.trim()
+        ? data.officialPortalUrl.trim()
+        : fallbackSrv?.officialPortalUrl || catMeta.officialPortalUrl,
+    mayRequireOtpOrCall:
+      typeof data.mayRequireOtpOrCall === 'boolean'
+        ? data.mayRequireOtpOrCall
+        : fallbackSrv?.mayRequireOtpOrCall ?? true,
+    active: data.active !== false,
+  };
+}
+
+let seedServicesPromise: Promise<boolean> | null = null;
+
+/**
+ * Safely seeds the Firestore `services` collection ONLY when it is completely empty.
+ * Never overwrites existing service documents.
+ */
+export async function seedServicesIfEmpty(): Promise<boolean> {
+  if (seedServicesPromise) return seedServicesPromise;
+
+  seedServicesPromise = (async () => {
+    try {
+      const checkSnap = await getDocs(query(collection(db, SERVICES_COLLECTION), limit(1)));
+      if (!checkSnap.empty) {
+        return false;
+      }
+
+      const defaults = getDefaultFlatServices();
+      const batch = writeBatch(db);
+      for (const srv of defaults) {
+        const ref = doc(db, SERVICES_COLLECTION, srv.id);
+        batch.set(ref, serializeServiceForFirestore(srv, true));
+      }
+      await batch.commit();
+      return true;
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as {code?: string}).code)
+          : '';
+      if (code === 'permission-denied') {
+        console.info('[Bharat Center] Services auto-seed skipped (requires Admin write access).');
+      } else {
+        console.warn('[Bharat Center Firestore] Services seed notice:', err);
+      }
+      return false;
+    } finally {
+      seedServicesPromise = null;
+    }
+  })();
+
+  return seedServicesPromise;
+}
+
+export function subscribeToFirestoreServices(
+  onServices: (services: SubServiceOption[], isEmpty: boolean) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, SERVICES_COLLECTION),
+    (snapshot) => {
+      if (snapshot.empty) {
+        onServices([], true);
+        return;
+      }
+
+      const list = snapshot.docs.map((docSnap) =>
+        deserializeFirestoreService(docSnap.id, docSnap.data() as Record<string, unknown>)
+      );
+
+      list.sort((a, b) => {
+        const orderDiff =
+          (CATEGORY_ORDER_MAP[a.categorySlug] ?? 99) -
+          (CATEGORY_ORDER_MAP[b.categorySlug] ?? 99);
+        if (orderDiff !== 0) return orderDiff;
+        return a.title.en.localeCompare(b.title.en);
+      });
+
+      onServices(list, false);
+    },
+    (error) => {
+      const code =
+        error && typeof error === 'object' && 'code' in error
+          ? String((error as {code?: string}).code)
+          : '';
+      if (code === 'permission-denied') {
+        console.info(
+          '[Bharat Center] Firestore services read restricted; using cached/default catalogue.'
+        );
+      } else {
+        console.warn('[Bharat Center Firestore] Services listener error:', error.message);
+      }
+      onError?.(error);
+    }
+  );
+}
+
+export async function createServiceInFirestore(service: SubServiceOption): Promise<void> {
+  const ref = doc(db, SERVICES_COLLECTION, service.id);
+  await setDoc(ref, serializeServiceForFirestore(service, true));
+}
+
+export async function updateServiceInFirestore(service: SubServiceOption): Promise<void> {
+  const ref = doc(db, SERVICES_COLLECTION, service.id);
+  await setDoc(ref, serializeServiceForFirestore(service, false), {merge: true});
+}
+
+export async function deleteServiceInFirestore(serviceId: string): Promise<void> {
+  const ref = doc(db, SERVICES_COLLECTION, serviceId);
+  await deleteDoc(ref);
 }
