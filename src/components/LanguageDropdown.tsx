@@ -136,7 +136,7 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
       {open && (
         <div
           className={`absolute z-50 mt-2 w-[min(18.5rem,calc(100vw-1.5rem))] sm:w-76 rounded-2xl border border-slate-200 bg-white text-[#0F172A] shadow-2xl shadow-slate-900/18 overflow-hidden ${
-            compact ? 'right-0' : 'left-0'
+            compact ? 'end-0' : 'start-0'
           }`}
           role="dialog"
           aria-label="Language selector"
@@ -145,7 +145,7 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
           <div className="border-b border-slate-100 p-2.5 bg-slate-50/60">
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
               />
               <input
@@ -155,14 +155,14 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search Indian languages..."
                 aria-label="Search languages"
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs text-[#0F172A] placeholder:text-slate-400 focus:border-[#1D63D8] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-8 pe-7 text-xs text-[#0F172A] placeholder:text-slate-400 focus:border-[#1D63D8] focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Clear language search"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 cursor-pointer"
+                  className="absolute end-1.5 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -220,7 +220,7 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
                     <button
                       type="button"
                       onClick={() => selectLanguage(lang.code)}
-                      className={`flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                      className={`flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-start transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-blue-50/90 text-[#1D63D8]'
                           : 'text-[#0F172A] hover:bg-slate-50'

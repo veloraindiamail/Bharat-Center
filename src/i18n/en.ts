@@ -478,6 +478,26 @@ export const en = {
     legalHeading: 'Legal & Privacy',
     rights: 'Bharat Center. All rights reserved.',
   },
+  faqs: {
+    subtitle:
+      'Helpful answers on processing timelines, document uploads, real-time tracking, corrections, and privacy protection.',
+    searchPlaceholder: 'Search questions...',
+    emptyState: 'No matching FAQs found. Try clearing your search filter.',
+    catAll: 'All',
+    catTracking: 'Processing & Tracking',
+    catGeneral: 'Documents & Support',
+    catPrivacy: 'Privacy & Safety',
+    q1: 'How long does it take to process my PAN Card, Voter ID, or Passport application?',
+    a1: 'Our team typically reviews your documents and completes your application submission within 12–24 hours of receiving complete details. Once submitted, final approval and dispatch timelines depend on the respective issuing authority—typically 7–15 working days for PAN Card, 15–30 days for Voter ID verification, and as per your selected Passport Seva appointment slot.',
+    q2: 'What documents are required, and how do I upload them safely?',
+    a2: 'Every service page displays a clear, upfront checklist of required documents—such as Aadhaar, existing ID proof, passport-size photo, or bank proof—before you begin. You can upload PDF, JPG, or PNG files (up to 5 MB) directly from your phone camera, gallery, or computer into your private encrypted Documents Vault.',
+    q3: 'How can I track the real-time status of my application?',
+    a3: 'Use your Order ID on the homepage Quick Track bar or visit My Orders in your dashboard. Every individual service includes a live 5-step horizontal progress tracker showing document verification, details review, payment confirmation, team processing, and final output delivery—plus instant in-app alerts for every update.',
+    q4: 'What if there is a mistake in my submitted details or documents?',
+    a4: 'Our team carefully checks every form and uploaded scan before submission. If a document is blurry, cropped, or mismatched, we pause your application immediately, notify you under "Need Information", and let you upload a corrected file—or you can reach out through Support before processing starts so we can fix it right away.',
+    q5: 'Is my personal data and uploaded ID proof kept secure and private?',
+    a5: 'Yes. All uploaded identity proofs are stored in private, access-controlled storage with no public download links and are never sold or shared with third parties. You stay in complete control—you can rename, replace, or permanently delete any saved document from your Documents Vault at any time. We also never ask for bank OTPs, UPI PINs, or card PINs.',
+  },
 } as const;
 
 type DeepString<T> = {

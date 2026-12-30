@@ -21,13 +21,17 @@ export interface BilingualText {
 
 interface LocalizationContextValue {
   locale: Locale;
+  isRtl: boolean;
   activeLanguage: LanguageOption;
   setLocale: (next: Locale) => void;
   t: TranslationSchema;
+  /** Safe dotted-path lookup with fallback chain: active locale -> en -> hi -> fallback -> key */
+  tr: (key: string, fallback?: string) => string;
   pick: (value: BilingualText) => string;
 }
 
 const STORAGE_KEY = 'bharat_center_locale';
+const RTL_LOCALES = new Set<Locale>(['ur']);
 
 const LocalizationContext = createContext<LocalizationContextValue | null>(null);
 
@@ -53,6 +57,16 @@ function mergeTranslations(
   return result as unknown as TranslationSchema;
 }
 
+function readNestedKey(obj: unknown, path: string): string | undefined {
+  const parts = path.split('.');
+  let current: unknown = obj;
+  for (const part of parts) {
+    if (!current || typeof current !== 'object') return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return typeof current === 'string' && current.trim().length > 0 ? current : undefined;
+}
+
 export const LocalizationProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
   const [locale, setLocaleState] = useState<Locale>(() => {
     try {
@@ -66,14 +80,17 @@ export const LocalizationProvider: React.FC<{children: React.ReactNode}> = ({chi
     return 'en';
   });
 
+  const isRtl = RTL_LOCALES.has(locale);
+
   useEffect(() => {
     document.documentElement.lang = locale;
+    document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
     try {
       window.localStorage.setItem(STORAGE_KEY, locale);
     } catch {
       // Ignore storage errors
     }
-  }, [locale]);
+  }, [locale, isRtl]);
 
   const activeLanguage = useMemo(
     () => INDIAN_LANGUAGES.find((l) => l.code === locale) ?? INDIAN_LANGUAGES[0],
@@ -89,13 +106,20 @@ export const LocalizationProvider: React.FC<{children: React.ReactNode}> = ({chi
   const value = useMemo<LocalizationContextValue>(
     () => ({
       locale,
+      isRtl,
       activeLanguage,
       setLocale: setLocaleState,
       t,
+      tr: (key: string, fallback?: string) =>
+        readNestedKey(t, key) ??
+        readNestedKey(en, key) ??
+        readNestedKey(hi, key) ??
+        fallback ??
+        key,
       pick: (bilingual: BilingualText) =>
         bilingual?.[locale] || bilingual?.en || bilingual?.hi || '',
     }),
-    [locale, activeLanguage, t]
+    [locale, isRtl, activeLanguage, t]
   );
 
   return <LocalizationContext.Provider value={value}>{children}</LocalizationContext.Provider>;

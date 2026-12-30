@@ -25,6 +25,11 @@ import {
 } from 'lucide-react';
 import {type CategorySlug} from '../data/mockCatalogue';
 import {SERVICE_DETAIL_CONTENT} from '../data/serviceDetailContent';
+import {
+  getLocalizedCategoryHeading,
+  getLocalizedServicePhrase,
+  getLocalizedServiceTitle,
+} from '../data/serviceDetailTranslations';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
 import {ServicePillGrid} from '../components/ServicePillGrid';
@@ -235,7 +240,7 @@ export const CategoryDetailPage: React.FC = () => {
           to="/services"
           className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] to-[#2563EB] px-5 text-sm font-semibold text-white"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           <span>{t.services.backToServices}</span>
         </Link>
       </div>
@@ -245,7 +250,9 @@ export const CategoryDetailPage: React.FC = () => {
   const headingText =
     locale === 'hi'
       ? `${pick(category.title)} सेवाएँ`
-      : CATEGORY_HEADING_TITLES[category.slug];
+      : locale === 'en'
+        ? CATEGORY_HEADING_TITLES[category.slug]
+        : getLocalizedCategoryHeading(category.slug, locale, CATEGORY_HEADING_TITLES[category.slug]);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-5 sm:py-7 sm:px-6 space-y-4">
@@ -255,7 +262,7 @@ export const CategoryDetailPage: React.FC = () => {
           to="/services"
           className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#475569] hover:text-[#1D4ED8] transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
           <span>{t.services.backToServices}</span>
         </Link>
 
@@ -278,7 +285,9 @@ export const CategoryDetailPage: React.FC = () => {
           const displayTitle =
             locale === 'en' && visual?.compactTitleEn
               ? visual.compactTitleEn
-              : pick(service.title);
+              : locale === 'hi'
+                ? pick(service.title)
+                : getLocalizedServiceTitle(service.id, locale, pick(service.title));
           const displaySubtitle =
             locale === 'en' && visual?.compactSubtitleEn
               ? visual.compactSubtitleEn
@@ -325,13 +334,16 @@ export const CategoryDetailPage: React.FC = () => {
               </div>
 
               {/* Right: Price + Arrow (+ compact Apply Now pill on primary option) */}
-              <div className="flex shrink-0 flex-col items-end justify-center gap-1.5 pl-1">
+              <div className="flex shrink-0 flex-col items-end justify-center gap-1.5 ps-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[15px] sm:text-base font-extrabold text-[#0B162C] tabular-nums">
+                  <span
+                    dir="ltr"
+                    className="font-mono text-[15px] sm:text-base font-extrabold text-[#0B162C] tabular-nums"
+                  >
                     ₹{service.placeholderAssistanceFeeInr}
                   </span>
                   <ArrowRight
-                    className="h-4 w-4 text-[#64748B] group-hover:text-[#1D4ED8] group-hover:translate-x-0.5 transition-all"
+                    className="h-4 w-4 text-[#64748B] group-hover:text-[#1D4ED8] group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5 transition-all"
                     aria-hidden="true"
                   />
                 </div>
@@ -403,7 +415,7 @@ export const ServiceDetailPage: React.FC = () => {
           to="/services"
           className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           <span>{t.services.backToServices}</span>
         </Link>
       </div>
@@ -414,27 +426,36 @@ export const ServiceDetailPage: React.FC = () => {
   const added = isInBasket(service.id);
   const content = SERVICE_DETAIL_CONTENT[service.id];
   const isHindi = locale === 'hi';
+  const isRegional = locale !== 'en' && locale !== 'hi';
 
   const pageTitle = isHindi
     ? content?.displayTitleHi || pick(service.title)
-    : content?.displayTitle || pick(service.title);
+    : isRegional
+      ? getLocalizedServiceTitle(service.id, locale, content?.displayTitle || pick(service.title))
+      : content?.displayTitle || pick(service.title);
 
-  const requiredDocsList = isHindi && content?.requiredDocumentsHi?.length
-    ? content.requiredDocumentsHi
-    : service.requiredDocuments.length > 0
-      ? service.requiredDocuments.map((doc) => pick(doc.label))
-      : content?.requiredDocuments ?? [];
+  const requiredDocsList =
+    isHindi && content?.requiredDocumentsHi?.length
+      ? content.requiredDocumentsHi
+      : isRegional && content?.requiredDocuments?.length
+        ? content.requiredDocuments.map((doc) => getLocalizedServicePhrase(doc, locale))
+        : service.requiredDocuments.length > 0
+          ? service.requiredDocuments.map((doc) => pick(doc.label))
+          : content?.requiredDocuments ?? [];
 
   const mandatorySubtitle = `${requiredDocsList.length} ${
     requiredDocsList.length === 1 ? t.services.mandatoryOne : t.services.mandatoryMany
   }`;
 
-  const importantDetailsList = isHindi && content?.importantDetailsHi?.length
-    ? content.importantDetailsHi
-    : content?.importantDetails ?? [
-        pick(service.teamEtaLabel),
-        pick(service.officialChargesNote),
-      ];
+  const importantDetailsList =
+    isHindi && content?.importantDetailsHi?.length
+      ? content.importantDetailsHi
+      : isRegional && content?.importantDetails?.length
+        ? content.importantDetails.map((line) => getLocalizedServicePhrase(line, locale))
+        : content?.importantDetails ?? [
+            pick(service.teamEtaLabel),
+            pick(service.officialChargesNote),
+          ];
 
   const otpNoticeText = t.services.otpCallNoticeBody;
 
@@ -470,7 +491,7 @@ export const ServiceDetailPage: React.FC = () => {
           to={`/services/${category.slug}`}
           className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-600 hover:text-blue-600 transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
           <span>{t.services.back}</span>
         </Link>
 
@@ -585,7 +606,10 @@ export const ServiceDetailPage: React.FC = () => {
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <span className="text-sm font-semibold text-slate-600">{t.services.chargeLabel}</span>
-          <span className="font-mono text-xl sm:text-2xl font-extrabold text-[#0B162C] tabular-nums">
+          <span
+            dir="ltr"
+            className="font-mono text-xl sm:text-2xl font-extrabold text-[#0B162C] tabular-nums"
+          >
             ₹{service.placeholderAssistanceFeeInr}
           </span>
         </div>
@@ -615,7 +639,7 @@ export const ServiceDetailPage: React.FC = () => {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 px-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:bg-blue-700 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
           >
             <span>{t.services.applyButton}</span>
-            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <ArrowRight className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
           </button>
         </div>
       </section>

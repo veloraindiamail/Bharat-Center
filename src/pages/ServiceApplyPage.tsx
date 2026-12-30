@@ -20,6 +20,8 @@ import {
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
 import {formatBytes} from '../data/orderRepository';
+import {getLocalizedServiceTitle} from '../data/serviceDetailTranslations';
+import {getLocalizedApplyPhrase, getLocalizedUploadHint} from '../data/applyFormTranslations';
 import {compressImageForFirestore} from '../utils/imageCompression';
 
 interface UploadedFileInfo {
@@ -151,7 +153,7 @@ export const ServiceApplyPage: React.FC = () => {
           to="/services"
           className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
           <span>{t.apply.backToServices}</span>
         </Link>
       </div>
@@ -162,16 +164,30 @@ export const ServiceApplyPage: React.FC = () => {
   const config = SERVICE_APPLICATION_FORM_CONFIG[service.id];
 
   const pageTitle =
-    locale === 'hi' ? pick(service.title) : config?.pageTitle ?? `${pick(service.title)} Apply`;
-  const uploadSlots: UploadSlotConfig[] =
+    locale === 'hi'
+      ? pick(service.title)
+      : locale === 'en'
+        ? config?.pageTitle ?? `${pick(service.title)} Apply`
+        : getLocalizedServiceTitle(service.id, locale, config?.pageTitle ?? pick(service.title));
+  const uploadSlots: Array<UploadSlotConfig & {rawLabel: string}> =
     service.requiredDocuments.length > 0
       ? service.requiredDocuments.map((doc) => ({
           id: doc.id,
-          label: pick(doc.label),
+          rawLabel: doc.label.en,
+          label:
+            locale === 'en'
+              ? doc.label.en
+              : locale === 'hi'
+                ? doc.label.hi || getLocalizedApplyPhrase(doc.label.en, 'hi')
+                : getLocalizedApplyPhrase(doc.label.en, locale),
           optional: !doc.required,
           hint: doc.formats,
         }))
-      : config?.uploads ?? [];
+      : (config?.uploads ?? []).map((u) => ({
+          ...u,
+          rawLabel: u.label,
+          label: getLocalizedApplyPhrase(u.label, locale),
+        }));
   const additionalFields: AdditionalFieldConfig[] = config?.fields ?? [];
 
   const handleFileSelect = (slotId: string, file: File | null) => {
@@ -291,7 +307,7 @@ export const ServiceApplyPage: React.FC = () => {
         if (!info) return null;
         return {
           id: slot.id,
-          slotLabel: slot.label,
+          slotLabel: slot.rawLabel,
           fileName: info.name,
           sizeLabel: formatBytes(info.sizeBytes),
           mimeType: info.mimeType,
@@ -442,8 +458,8 @@ export const ServiceApplyPage: React.FC = () => {
                     <span className="mt-2 text-xs sm:text-[13px] font-bold text-[#0B162C] leading-snug">
                       {slot.label}
                     </span>
-                    <span className="mt-1 text-[10px] font-medium text-slate-500">
-                      {slot.hint ?? 'JPG, PNG, PDF'}
+                    <span className="mt-1 text-[10px] font-medium text-slate-500" dir="auto">
+                      {getLocalizedUploadHint(slot.hint, locale)}
                     </span>
                   </button>
                 )}
@@ -477,6 +493,11 @@ export const ServiceApplyPage: React.FC = () => {
               const isPassword = field.type === 'password';
               const revealed = Boolean(showPasswords[field.id]);
               const inputId = `apply-field-${field.id}`;
+              const localizedLabel = getLocalizedApplyPhrase(field.label, locale);
+              const localizedPlaceholder = field.placeholder
+                ? getLocalizedApplyPhrase(field.placeholder, locale)
+                : `${t.apply.enterPrefix} ${localizedLabel}`;
+              const useLtrInput = field.type === 'tel' || field.type === 'email' || isPassword;
 
               return (
                 <div key={field.id} className="space-y-1.5">
@@ -484,9 +505,9 @@ export const ServiceApplyPage: React.FC = () => {
                     htmlFor={inputId}
                     className="block text-xs font-semibold text-slate-700"
                   >
-                    <span>{field.label}</span>
+                    <span>{localizedLabel}</span>
                     {field.required && (
-                      <span className="ml-0.5 text-red-500" aria-hidden="true">
+                      <span className="ms-0.5 text-red-500" aria-hidden="true">
                         *
                       </span>
                     )}
@@ -504,10 +525,10 @@ export const ServiceApplyPage: React.FC = () => {
                           : 'border-slate-300 focus:border-blue-600'
                       }`}
                     >
-                      <option value="">{t.apply.selectPrefix} {field.label}</option>
+                      <option value="">{t.apply.selectPrefix} {localizedLabel}</option>
                       {field.options.map((opt) => (
                         <option key={opt} value={opt}>
-                          {opt}
+                          {getLocalizedApplyPhrase(opt, locale)}
                         </option>
                       ))}
                     </select>
@@ -519,7 +540,8 @@ export const ServiceApplyPage: React.FC = () => {
                         required={field.required}
                         value={value}
                         maxLength={field.type === 'tel' ? 10 : undefined}
-                        placeholder={field.placeholder ?? `${t.apply.enterPrefix} ${field.label}`}
+                        placeholder={localizedPlaceholder}
+                        dir={useLtrInput ? 'ltr' : undefined}
                         onChange={(e) => {
                           const next =
                             field.type === 'tel'
@@ -528,7 +550,9 @@ export const ServiceApplyPage: React.FC = () => {
                           handleFieldChange(field.id, next);
                         }}
                         className={`h-10.5 w-full rounded-xl border bg-white px-3 text-sm text-[#0B162C] placeholder:text-slate-400 focus:outline-none transition-colors ${
-                          isPassword ? 'pr-10' : ''
+                          useLtrInput ? 'rtl:text-right' : ''
+                        } ${
+                          isPassword ? 'pe-10' : ''
                         } ${
                           isMissing
                             ? 'border-red-400 bg-red-50/30 focus:border-red-500'
@@ -542,7 +566,7 @@ export const ServiceApplyPage: React.FC = () => {
                             setShowPasswords((prev) => ({...prev, [field.id]: !prev[field.id]}))
                           }
                           aria-label={revealed ? t.apply.hidePassword : t.apply.showPassword}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                          className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                         >
                           {revealed ? (
                             <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -569,7 +593,7 @@ export const ServiceApplyPage: React.FC = () => {
           <Info className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
           <h2 className="text-xs sm:text-[13px] font-bold text-[#0B162C]">{t.apply.noteHeading}</h2>
         </div>
-        <ul className="mt-2 space-y-1.5 pl-5 list-disc text-xs leading-relaxed text-slate-700">
+        <ul className="mt-2 space-y-1.5 ps-5 list-disc text-xs leading-relaxed text-slate-700">
           <li>{t.apply.note1}</li>
           <li>{t.apply.note2}</li>
           <li>{t.apply.note3}</li>
@@ -593,7 +617,7 @@ export const ServiceApplyPage: React.FC = () => {
           to={`/services/${category.slug}/${service.slug}`}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white py-3 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.99] transition-all whitespace-nowrap"
         >
-          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
           <span>{t.nav.back}</span>
         </Link>
 
@@ -602,7 +626,7 @@ export const ServiceApplyPage: React.FC = () => {
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 px-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:bg-blue-700 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
         >
           <span>{t.apply.makePayment}</span>
-          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <ArrowRight className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
         </button>
       </div>
     </form>

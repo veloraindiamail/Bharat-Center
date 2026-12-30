@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import {type CategorySlug} from '../data/mockCatalogue';
 import {MOCK_FAQS} from '../data/mockPreviewData';
+import {
+  getLocalizedCategoryHeading,
+  getLocalizedServiceTitle,
+} from '../data/serviceDetailTranslations';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
 import {BrandMark} from '../components/BrandMark';
@@ -151,7 +155,7 @@ const ServiceTileVector: React.FC<{id: CategorySlug | 'all-services'}> = ({id}) 
 };
 
 export const HomePage: React.FC = () => {
-  const {t, pick} = useLocalization();
+  const {locale, t, pick} = useLocalization();
   const {serviceCategories, orders} = usePreviewState();
   const navigate = useNavigate();
 
@@ -173,19 +177,22 @@ export const HomePage: React.FC = () => {
 
     const results: SearchResultItem[] = [];
     for (const cat of serviceCategories) {
-      const catTitle = pick(cat.title);
+      const catTitle = getLocalizedCategoryHeading(cat.slug, locale, pick(cat.title));
       const catMatch =
         cat.title.en.toLowerCase().includes(q) ||
         cat.title.hi.toLowerCase().includes(q) ||
+        catTitle.toLowerCase().includes(q) ||
         cat.slug.toLowerCase().includes(q) ||
         cat.code.toLowerCase().includes(q);
 
       for (const sub of cat.subServices) {
         if (!sub.active) continue;
+        const localizedSubTitle = getLocalizedServiceTitle(sub.id, locale, pick(sub.title));
         const subMatch =
           catMatch ||
           sub.title.en.toLowerCase().includes(q) ||
           sub.title.hi.toLowerCase().includes(q) ||
+          localizedSubTitle.toLowerCase().includes(q) ||
           sub.shortDescription.en.toLowerCase().includes(q) ||
           sub.shortDescription.hi.toLowerCase().includes(q) ||
           sub.slug.toLowerCase().includes(q);
@@ -195,7 +202,7 @@ export const HomePage: React.FC = () => {
             id: sub.id,
             categorySlug: cat.slug,
             categoryTitle: catTitle,
-            title: pick(sub.title),
+            title: localizedSubTitle,
             description: pick(sub.shortDescription),
             to: `/services/${cat.slug}/${sub.slug}`,
           });
@@ -203,7 +210,7 @@ export const HomePage: React.FC = () => {
       }
     }
     return results.slice(0, 6);
-  }, [searchQuery, pick, serviceCategories]);
+  }, [searchQuery, locale, pick, serviceCategories]);
 
   const handleHeroSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -381,7 +388,7 @@ export const HomePage: React.FC = () => {
                   className="inline-flex min-h-[44px] sm:min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#0D2554] px-5 sm:px-7 py-2.5 text-xs sm:text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(13,37,84,0.45)] hover:bg-[#163675] transition-all whitespace-nowrap"
                 >
                   <span>{t.home.primaryCta}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -428,7 +435,7 @@ export const HomePage: React.FC = () => {
             onSubmit={handleHeroSearchSubmit}
             role="search"
             aria-label="Search Bharat Center services"
-            className="flex items-center gap-2 rounded-full border border-[#DDE8F6] bg-white p-1.5 pl-4 shadow-[0_10px_28px_-8px_rgba(13,37,84,0.16)] focus-within:border-[#1D63D8] focus-within:ring-4 focus-within:ring-[#1D63D8]/10 transition-all"
+            className="flex items-center gap-2 rounded-full border border-[#DDE8F6] bg-white p-1.5 ps-4 shadow-[0_10px_28px_-8px_rgba(13,37,84,0.16)] focus-within:border-[#1D63D8] focus-within:ring-4 focus-within:ring-[#1D63D8]/10 transition-all"
           >
             <Search
               className="h-5 w-5 shrink-0 text-[#486581]"
@@ -477,7 +484,7 @@ export const HomePage: React.FC = () => {
                             {item.categoryTitle} · {item.description}
                           </p>
                         </div>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-[#1D63D8]" aria-hidden="true" />
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#1D63D8] rtl:rotate-180" aria-hidden="true" />
                       </Link>
                     </li>
                   ))}
@@ -510,7 +517,7 @@ export const HomePage: React.FC = () => {
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#1D63D8] hover:text-[#0D2554] transition-colors whitespace-nowrap"
             >
               <span>{t.home.viewAll}</span>
-              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 rtl:rotate-180" aria-hidden="true" />
             </Link>
           </div>
 
@@ -544,7 +551,7 @@ export const HomePage: React.FC = () => {
               className="hidden sm:inline-flex items-center gap-1 text-sm font-bold text-[#1D63D8] hover:text-[#0D2554] transition-colors whitespace-nowrap"
             >
               <span>{t.nav.howItWorks}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
             </Link>
           </div>
 
@@ -562,7 +569,7 @@ export const HomePage: React.FC = () => {
                   </li>
                   {idx < processSteps.length - 1 && (
                     <li aria-hidden="true" className="flex items-center justify-center pt-2 sm:pt-2.5 text-[#0D2554]/60">
-                      <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" />
+                      <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5 rtl:rotate-180" />
                     </li>
                   )}
                 </React.Fragment>
@@ -625,7 +632,7 @@ export const HomePage: React.FC = () => {
               <form
                 onSubmit={handleTrackSubmit}
                 aria-label={t.home.trackHeading}
-                className="flex items-center rounded-full bg-white p-1 pl-4 shadow-sm sm:min-w-[300px] lg:min-w-[340px]"
+                className="flex items-center rounded-full bg-white p-1 ps-4 shadow-sm sm:min-w-[300px] lg:min-w-[340px]"
               >
                 <label htmlFor="home-track-order-id" className="sr-only">
                   {t.home.quickTrackPlaceholder}
@@ -633,13 +640,14 @@ export const HomePage: React.FC = () => {
                 <input
                   id="home-track-order-id"
                   type="text"
+                  dir="ltr"
                   value={trackInput}
                   onChange={(e) => {
                     setTrackInput(e.target.value);
                     if (trackFeedback) setTrackFeedback(null);
                   }}
                   placeholder={t.home.quickTrackPlaceholder}
-                  className="h-9 min-w-0 flex-1 bg-transparent font-mono text-xs sm:text-sm font-semibold text-[#0D2554] placeholder:font-sans placeholder:font-medium placeholder:text-[#64748B] focus:outline-none"
+                  className="h-9 min-w-0 flex-1 bg-transparent font-mono text-xs sm:text-sm font-semibold text-[#0D2554] placeholder:font-sans placeholder:font-medium placeholder:text-[#64748B] focus:outline-none rtl:text-right"
                 />
                 <button
                   type="submit"
@@ -684,12 +692,20 @@ export const HomePage: React.FC = () => {
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#1D63D8] hover:text-[#0D2554] transition-colors whitespace-nowrap"
             >
               <span>{t.home.viewAll}</span>
-              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 rtl:rotate-180" aria-hidden="true" />
             </Link>
           </div>
 
           <div className="mt-4 space-y-2.5">
             {MOCK_FAQS.map((faq) => {
+              const faqKeyMap: Record<string, {q: string; a: string}> = {
+                'faq-1': {q: t.faqs.q1, a: t.faqs.a1},
+                'faq-2': {q: t.faqs.q2, a: t.faqs.a2},
+                'faq-3': {q: t.faqs.q3, a: t.faqs.a3},
+                'faq-4': {q: t.faqs.q4, a: t.faqs.a4},
+                'faq-5': {q: t.faqs.q5, a: t.faqs.a5},
+              };
+              const localizedFaq = faqKeyMap[faq.id];
               const isOpen = openFaqId === faq.id;
               return (
                 <div
@@ -704,9 +720,9 @@ export const HomePage: React.FC = () => {
                     type="button"
                     onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 px-4 py-3.5 sm:px-5 sm:py-4 text-left text-sm sm:text-[15px] font-bold text-[#0D2554] cursor-pointer"
+                    className="flex w-full items-center justify-between gap-4 px-4 py-3.5 sm:px-5 sm:py-4 text-start text-sm sm:text-[15px] font-bold text-[#0D2554] cursor-pointer"
                   >
-                    <span>{pick(faq.question)}</span>
+                    <span>{localizedFaq?.q ?? pick(faq.question)}</span>
                     <ChevronDown
                       className={`h-4 w-4 sm:h-5 sm:w-5 shrink-0 transition-transform duration-200 ${
                         isOpen ? 'rotate-180 text-[#1D63D8]' : 'text-[#0D2554]/70'
@@ -726,7 +742,7 @@ export const HomePage: React.FC = () => {
                         className="overflow-hidden"
                       >
                         <p className="border-t border-[#E6EEF8] px-4 py-3.5 sm:px-5 text-xs sm:text-sm leading-relaxed text-[#486581]">
-                          {pick(faq.answer)}
+                          {localizedFaq?.a ?? pick(faq.answer)}
                         </p>
                       </motion.div>
                     )}

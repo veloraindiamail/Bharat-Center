@@ -54,7 +54,7 @@ export const FiveStepHorizontalTracker: React.FC<FiveStepHorizontalTrackerProps>
                 {!isLast && (
                   <div
                     aria-hidden="true"
-                    className={`absolute top-4 left-1/2 w-full h-0.5 transition-colors ${
+                    className={`absolute top-4 start-1/2 w-full h-0.5 transition-colors ${
                       connectorActive
                         ? 'bg-emerald-600'
                         : step.done

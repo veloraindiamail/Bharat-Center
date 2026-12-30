@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
 import {Search, X} from 'lucide-react';
 import {type CategorySlug} from '../data/mockCatalogue';
+import {getLocalizedCategoryHeading} from '../data/serviceDetailTranslations';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
 import {ServiceCategoryIcon} from './ServiceCategoryIcon';
@@ -26,7 +27,7 @@ interface ServicePillGridProps {
  * Designed to stay effortless and thumb-friendly from 5 MVP categories up to 100+ future services.
  */
 export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false}) => {
-  const {t, pick} = useLocalization();
+  const {locale, t, pick} = useLocalization();
   const {serviceCategories} = usePreviewState();
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
@@ -73,7 +74,7 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
         <div className="relative w-full sm:max-w-xs">
           <Search
             strokeWidth={1.85}
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
             aria-hidden="true"
           />
           <input
@@ -82,14 +83,14 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.services.searchPlaceholder}
             aria-label="Search supported services"
-            className="h-10 w-full rounded-full border border-slate-200 bg-white pl-9.5 pr-9 text-xs sm:text-sm text-[#0F172A] placeholder:text-slate-400 shadow-xs focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-500/15 transition-all"
+            className="h-10 w-full rounded-full border border-slate-200 bg-white ps-9.5 pe-9 text-xs sm:text-sm text-[#0F172A] placeholder:text-slate-400 shadow-xs focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-500/15 transition-all"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute end-2.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -146,9 +147,9 @@ export const ServicePillGrid: React.FC<ServicePillGridProps> = ({compact = false
               className="group flex items-center gap-2.5 sm:gap-3 rounded-full border border-slate-200 bg-white px-3 py-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_4px_12px_-6px_rgba(15,23,42,0.07)] transition-all duration-150 hover:border-blue-500 hover:bg-blue-50/40 hover:shadow-md hover:shadow-blue-600/10 active:scale-95 min-w-0"
             >
               <ServiceCategoryIcon slug={cat.slug} size="pill" />
-              <div className="min-w-0 flex-1 pr-1">
+              <div className="min-w-0 flex-1 pe-1">
                 <p className="text-[13px] sm:text-sm font-bold leading-tight text-[#0F172A] group-hover:text-[#2563EB] transition-colors truncate">
-                  {pick(cat.title)}
+                  {getLocalizedCategoryHeading(cat.slug, locale, pick(cat.title))}
                 </p>
                 <p className="mt-0.5 text-[11px] leading-tight text-slate-500 tabular-nums truncate">
                   {cat.subServices.length} {t.services.optionsLabel}

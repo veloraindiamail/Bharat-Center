@@ -85,9 +85,18 @@ export const FaqsPage: React.FC = () => {
   const [category, setCategory] = useState<'all' | 'general' | 'pricing' | 'tracking' | 'privacy'>('all');
   const [openId, setOpenId] = useState<string | null>(MOCK_FAQS[0].id);
 
+  const faqKeyMap: Record<string, {q: string; a: string}> = {
+    'faq-1': {q: t.faqs.q1, a: t.faqs.a1},
+    'faq-2': {q: t.faqs.q2, a: t.faqs.a2},
+    'faq-3': {q: t.faqs.q3, a: t.faqs.a3},
+    'faq-4': {q: t.faqs.q4, a: t.faqs.a4},
+    'faq-5': {q: t.faqs.q5, a: t.faqs.a5},
+  };
+
   const filtered = MOCK_FAQS.filter((item) => {
     const matchesCat = category === 'all' || item.category === category;
-    const text = `${item.question.en} ${item.question.hi} ${item.answer.en} ${item.answer.hi}`.toLowerCase();
+    const localized = faqKeyMap[item.id];
+    const text = `${localized?.q ?? ''} ${localized?.a ?? ''} ${item.question.en} ${item.question.hi} ${item.answer.en} ${item.answer.hi}`.toLowerCase();
     const matchesQuery = !query.trim() || text.includes(query.trim().toLowerCase());
     return matchesCat && matchesQuery;
   });
@@ -96,34 +105,32 @@ export const FaqsPage: React.FC = () => {
     id: 'all' | 'general' | 'pricing' | 'tracking' | 'privacy';
     label: string;
   }> = [
-    {id: 'all', label: 'All'},
-    {id: 'tracking', label: 'Processing & Tracking'},
-    {id: 'general', label: 'Documents & Support'},
-    {id: 'privacy', label: 'Privacy & Safety'},
+    {id: 'all', label: t.faqs.catAll},
+    {id: 'tracking', label: t.faqs.catTracking},
+    {id: 'general', label: t.faqs.catGeneral},
+    {id: 'privacy', label: t.faqs.catPrivacy},
   ];
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">{t.nav.faqs}</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Helpful answers on processing timelines, document uploads, real-time tracking, corrections, and privacy protection.
-        </p>
+        <p className="mt-2 text-sm text-slate-600">{t.faqs.subtitle}</p>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
             aria-hidden="true"
           />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search questions..."
-            aria-label="Search FAQs"
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-[#0F172A] shadow-xs focus:border-[#2563EB] focus:outline-none"
+            placeholder={t.faqs.searchPlaceholder}
+            aria-label={t.faqs.searchPlaceholder}
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white ps-10 pe-3 text-sm text-[#0F172A] shadow-xs focus:border-[#2563EB] focus:outline-none"
           />
         </div>
         <div className="flex flex-wrap gap-1 rounded-xl bg-slate-200/70 p-1">
@@ -146,11 +153,12 @@ export const FaqsPage: React.FC = () => {
 
       {filtered.length === 0 ? (
         <div className="fintech-card rounded-2xl p-8 text-center text-sm text-slate-600">
-          No matching FAQs found. Try clearing your search filter.
+          {t.faqs.emptyState}
         </div>
       ) : (
         <div className="space-y-3">
           {filtered.map((faq) => {
+            const localized = faqKeyMap[faq.id];
             const open = openId === faq.id;
             return (
               <div
@@ -165,9 +173,9 @@ export const FaqsPage: React.FC = () => {
                   type="button"
                   onClick={() => setOpenId(open ? null : faq.id)}
                   aria-expanded={open}
-                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-[#0F172A]"
+                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-start text-sm font-semibold text-[#0F172A]"
                 >
-                  <span>{pick(faq.question)}</span>
+                  <span>{localized?.q ?? pick(faq.question)}</span>
                   <ChevronDown
                     className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
                       open ? 'rotate-180 text-[#2563EB]' : 'text-slate-400'
@@ -185,7 +193,7 @@ export const FaqsPage: React.FC = () => {
                       className="overflow-hidden"
                     >
                       <p className="px-5 pb-4 text-sm leading-relaxed text-slate-600">
-                        {pick(faq.answer)}
+                        {localized?.a ?? pick(faq.answer)}
                       </p>
                     </motion.div>
                   )}
