@@ -40,10 +40,10 @@ function mergeTranslations(
   for (const sectionKey of Object.keys(base) as Array<keyof TranslationSchema>) {
     const baseSection = base[sectionKey] as Record<string, string>;
     const overrideSection = override[sectionKey] as Record<string, string | undefined> | undefined;
-    if (overrideSection) {
+    if (overrideSection && typeof overrideSection === 'object') {
       const mergedSection: Record<string, string> = {...baseSection};
       for (const [k, v] of Object.entries(overrideSection)) {
-        if (typeof v === 'string' && v.length > 0) {
+        if (k in baseSection && typeof v === 'string' && v.trim().length > 0) {
           mergedSection[k] = v;
         }
       }
@@ -92,7 +92,8 @@ export const LocalizationProvider: React.FC<{children: React.ReactNode}> = ({chi
       activeLanguage,
       setLocale: setLocaleState,
       t,
-      pick: (bilingual: BilingualText) => bilingual[locale] || bilingual.en,
+      pick: (bilingual: BilingualText) =>
+        bilingual?.[locale] || bilingual?.en || bilingual?.hi || '',
     }),
     [locale, activeLanguage, t]
   );

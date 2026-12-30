@@ -24,11 +24,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import {type CategorySlug} from '../data/mockCatalogue';
-import {
-  OTP_COORDINATION_NOTICE,
-  OTP_COORDINATION_NOTICE_HI,
-  SERVICE_DETAIL_CONTENT,
-} from '../data/serviceDetailContent';
+import {SERVICE_DETAIL_CONTENT} from '../data/serviceDetailContent';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
 import {ServicePillGrid} from '../components/ServicePillGrid';
@@ -440,7 +436,7 @@ export const ServiceDetailPage: React.FC = () => {
         pick(service.officialChargesNote),
       ];
 
-  const otpNoticeText = isHindi ? OTP_COORDINATION_NOTICE_HI : OTP_COORDINATION_NOTICE;
+  const otpNoticeText = t.services.otpCallNoticeBody;
 
   const handleAddToBasket = () => {
     addToBasket(service);
