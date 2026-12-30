@@ -126,6 +126,9 @@ export interface MockSavedDocument {
 
 export interface MockNotification {
   id: string;
+  firestoreDocId?: string;
+  userId?: string;
+  createdAtMs?: number;
   type: 'payment' | 'missing_info' | 'status' | 'delay' | 'output';
   title: BilingualText;
   body: BilingualText;
@@ -504,8 +507,8 @@ export const MOCK_FAQS: FAQItem[] = [
       hi: 'मैं अपने आवेदन की रीयल-टाइम स्थिति कैसे ट्रैक कर सकता हूँ?',
     },
     answer: {
-      en: 'Use your Order ID (for example, ORD-1001) on the homepage Quick Track bar or visit My Orders in your dashboard. Every individual service includes a live 5-step horizontal progress tracker showing document verification, details review, payment confirmation, team processing, and final output delivery—plus instant in-app alerts for every update.',
-      hi: 'होमपेज पर क्विक ट्रैक बॉक्स में अपना ऑर्डर आईडी (जैसे ORD-1001) दर्ज करें या डैशबोर्ड में "मेरे ऑर्डर" खोलें। प्रत्येक सेवा के लिए लाइव 5-चरणीय हॉरिज़ॉन्टल ट्रैकर और हर अपडेट पर तुरंत इन-ऐप सूचनाएँ उपलब्ध हैं।',
+      en: 'Use your Order ID on the homepage Quick Track bar or visit My Orders in your dashboard. Every individual service includes a live 5-step horizontal progress tracker showing document verification, details review, payment confirmation, team processing, and final output delivery—plus instant in-app alerts for every update.',
+      hi: 'होमपेज पर क्विक ट्रैक बॉक्स में अपना ऑर्डर आईडी दर्ज करें या डैशबोर्ड में "मेरे ऑर्डर" खोलें। प्रत्येक सेवा के लिए लाइव 5-चरणीय हॉरिज़ॉन्टल ट्रैकर और हर अपडेट पर तुरंत इन-ऐप सूचनाएँ उपलब्ध हैं।',
     },
   },
   {

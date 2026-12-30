@@ -32,7 +32,7 @@ export const en = {
     primaryCta: 'Explore Services',
     secondaryCta: 'Track Order',
     quickTrackLabel: 'Quick track your order',
-    quickTrackPlaceholder: 'Enter Order ID (e.g. ORD-1001)',
+    quickTrackPlaceholder: 'Enter Order ID',
     quickTrackButton: 'Track',
     servicesSectionTitle: 'Online Services',
     servicesSectionSubtitle:

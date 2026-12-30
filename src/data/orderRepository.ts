@@ -1,7 +1,6 @@
 import type {SubServiceOption} from './mockCatalogue';
 import {MOCK_SERVICE_CATEGORIES} from './mockCatalogue';
 import {
-  MOCK_PARENT_ORDERS,
   type MockChildServiceOrder,
   type MockParentOrder,
   type OrderStatus,
@@ -68,21 +67,26 @@ export function formatShortTimelineTimestamp(date: Date = new Date()): string {
   return `${day} ${month}, ${time}`;
 }
 
+const LEGACY_MOCK_ORDER_IDS = new Set(['ORD-1001', 'ORD-1002']);
+
+export function isLegacyMockOrder(order: MockParentOrder): boolean {
+  return LEGACY_MOCK_ORDER_IDS.has(order.id) && !order.userId;
+}
+
 export function loadOrders(): MockParentOrder[] {
-  if (typeof window === 'undefined') return MOCK_PARENT_ORDERS;
+  if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(ORDERS_STORAGE_KEY);
     if (!raw) {
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(MOCK_PARENT_ORDERS));
-      return MOCK_PARENT_ORDERS;
+      return [];
     }
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed as MockParentOrder[];
+    if (Array.isArray(parsed)) {
+      return (parsed as MockParentOrder[]).filter((o) => o && !isLegacyMockOrder(o));
     }
-    return MOCK_PARENT_ORDERS;
+    return [];
   } catch {
-    return MOCK_PARENT_ORDERS;
+    return [];
   }
 }
 
@@ -279,7 +283,7 @@ export function buildParentOrderFromCheckout(
     id: parentId,
     userId: input.userId,
     createdAt,
-    customerName: input.customerName?.trim() || 'Aarav Sharma',
+    customerName: input.customerName?.trim() || 'Bharat Center Customer',
     customerEmail: input.customerEmail?.trim() || undefined,
     applicantMobile: cleanMobile,
     customerState: input.customerState?.trim() || 'Uttar Pradesh',

@@ -13,6 +13,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
@@ -25,19 +26,20 @@ import {
   type SubServiceOption,
 } from './mockCatalogue';
 import {
-  MOCK_PARENT_ORDERS,
   type CustomerUserProfile,
   type MockChildServiceOrder,
+  type MockNotification,
   type MockParentOrder,
   type OrderStatus,
   type SubmittedFormField,
   type SupportCallbackRequest,
   type UploadedOrderDocument,
 } from './mockPreviewData';
-import {formatOrderTimestamp} from './orderRepository';
+import {formatOrderTimestamp, formatShortTimelineTimestamp} from './orderRepository';
 import {fitDocumentsToFirestoreBudget} from '../utils/imageCompression';
 
 export const ORDERS_COLLECTION = 'orders';
+export const NOTIFICATIONS_COLLECTION = 'notifications';
 export const SUPPORT_REQUESTS_COLLECTION = 'support_requests';
 export const USERS_COLLECTION = 'users';
 export const SERVICES_COLLECTION = 'services';
@@ -217,7 +219,7 @@ function deserializeFirestoreOrder(
       userId: typeof data.userId === 'string' ? data.userId : undefined,
       createdAt: createdAtLabel,
       createdAtMs,
-      customerName: String(data.customerName || 'Aarav Sharma'),
+      customerName: String(data.customerName || 'Bharat Center Customer'),
       customerEmail: typeof data.customerEmail === 'string' ? data.customerEmail : undefined,
       applicantMobile:
         typeof data.applicantMobile === 'string' ? data.applicantMobile : undefined,
@@ -279,7 +281,7 @@ function deserializeFirestoreOrder(
     userId: typeof data.userId === 'string' ? data.userId : undefined,
     createdAt: createdAtLabel,
     createdAtMs,
-    customerName: String(data.customerName || 'Aarav Sharma'),
+    customerName: String(data.customerName || 'Bharat Center Customer'),
     customerEmail: typeof data.customerEmail === 'string' ? data.customerEmail : undefined,
     applicantMobile: String(data.applicantMobile || mobileFromDetails || '+91 98XXXXXX10'),
     customerState: String(data.customerState || 'Uttar Pradesh'),
@@ -367,14 +369,7 @@ export function subscribeToFirestoreOrders(
       const liveOrders: MockParentOrder[] = snapshot.docs.map((docSnap) =>
         deserializeFirestoreOrder(docSnap.id, docSnap.data() as Record<string, unknown>)
       );
-
-      // Deduplicate by orderId while keeping baseline sample orders below live Firestore orders
-      const seenIds = new Set(liveOrders.map((o) => o.id));
-      const merged = [
-        ...liveOrders,
-        ...MOCK_PARENT_ORDERS.filter((mockOrder) => !seenIds.has(mockOrder.id)),
-      ];
-      onOrders(merged);
+      onOrders(liveOrders);
     },
     (error) => {
       const code =
@@ -383,7 +378,7 @@ export function subscribeToFirestoreOrders(
           : '';
       if (code === 'permission-denied') {
         console.info(
-          '[Bharat Center] Firestore orders read restricted to Admin; using local cached orders for customer view.'
+          '[Bharat Center] Firestore orders read restricted to Admin.'
         );
       } else {
         console.warn('[Bharat Center Firestore] Orders listener error:', error.message);
@@ -391,6 +386,154 @@ export function subscribeToFirestoreOrders(
       onError?.(error);
     }
   );
+}
+
+/**
+ * Real-time listener strictly scoped to the signed-in customer's orders (`userId == uid`).
+ * Sorted client-side by createdAtMs desc so no composite Firestore index is required.
+ */
+export function subscribeToCustomerOrders(
+  uid: string,
+  onOrders: (orders: MockParentOrder[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const q = query(collection(db, ORDERS_COLLECTION), where('userId', '==', uid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const liveOrders: MockParentOrder[] = snapshot.docs.map((docSnap) =>
+        deserializeFirestoreOrder(docSnap.id, docSnap.data() as Record<string, unknown>)
+      );
+      liveOrders.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
+      onOrders(liveOrders);
+    },
+    (error) => {
+      const code =
+        error && typeof error === 'object' && 'code' in error
+          ? String((error as {code?: string}).code)
+          : '';
+      if (code === 'permission-denied') {
+        console.info(
+          '[Bharat Center] Customer orders Firestore read restricted; checking local user-scoped cache.'
+        );
+      } else {
+        console.warn('[Bharat Center Firestore] Customer orders listener error:', error.message);
+      }
+      onError?.(error);
+    }
+  );
+}
+
+function deserializeFirestoreNotification(
+  docId: string,
+  data: Record<string, unknown>
+): MockNotification {
+  const {ms: createdAtMs} = extractCreatedAt(
+    data.createdAt,
+    typeof data.timestamp === 'string' ? data.timestamp : undefined
+  );
+  const timestamp =
+    typeof data.timestamp === 'string' && data.timestamp.trim()
+      ? data.timestamp
+      : formatShortTimelineTimestamp(new Date(createdAtMs));
+  const rawType = String(data.type || 'status');
+  const type: MockNotification['type'] =
+    rawType === 'payment' ||
+    rawType === 'missing_info' ||
+    rawType === 'delay' ||
+    rawType === 'output'
+      ? rawType
+      : 'status';
+
+  return {
+    id: String(data.notificationId || docId),
+    firestoreDocId: docId,
+    userId: typeof data.userId === 'string' ? data.userId : undefined,
+    createdAtMs,
+    type,
+    title: toBilingual(data.title, 'Order Update'),
+    body: toBilingual(data.body, ''),
+    timestamp,
+    orderLink: typeof data.orderLink === 'string' ? data.orderLink : '/orders',
+    read: Boolean(data.read),
+  };
+}
+
+export function subscribeToUserNotifications(
+  uid: string,
+  onNotifications: (items: MockNotification[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const q = query(collection(db, NOTIFICATIONS_COLLECTION), where('userId', '==', uid));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((docSnap) =>
+        deserializeFirestoreNotification(docSnap.id, docSnap.data() as Record<string, unknown>)
+      );
+      items.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
+      onNotifications(items);
+    },
+    (error) => {
+      const code =
+        error && typeof error === 'object' && 'code' in error
+          ? String((error as {code?: string}).code)
+          : '';
+      if (code === 'permission-denied') {
+        console.info(
+          '[Bharat Center] Notifications Firestore read restricted; checking local user-scoped cache.'
+        );
+      } else {
+        console.warn('[Bharat Center Firestore] Notifications listener error:', error.message);
+      }
+      onError?.(error);
+    }
+  );
+}
+
+export async function createNotificationInFirestore(
+  userId: string,
+  notification: MockNotification
+): Promise<string> {
+  const docRef = doc(collection(db, NOTIFICATIONS_COLLECTION), notification.id);
+  await setDoc(
+    docRef,
+    stripUndefined({
+      notificationId: notification.id,
+      userId,
+      type: notification.type,
+      title: notification.title,
+      body: notification.body,
+      timestamp: notification.timestamp,
+      orderLink: notification.orderLink,
+      read: Boolean(notification.read),
+      createdAtMs: notification.createdAtMs ?? Date.now(),
+      createdAt: serverTimestamp(),
+    })
+  );
+  return docRef.id;
+}
+
+export async function markNotificationReadInFirestore(notificationId: string): Promise<void> {
+  const ref = doc(db, NOTIFICATIONS_COLLECTION, notificationId);
+  await updateDoc(ref, {
+    read: true,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function markAllNotificationsReadInFirestore(
+  notificationIds: string[]
+): Promise<void> {
+  if (notificationIds.length === 0) return;
+  const batch = writeBatch(db);
+  for (const id of notificationIds) {
+    batch.update(doc(db, NOTIFICATIONS_COLLECTION, id), {
+      read: true,
+      updatedAt: serverTimestamp(),
+    });
+  }
+  await batch.commit();
 }
 
 export async function createOrderInFirestore(order: MockParentOrder): Promise<string> {
@@ -445,7 +588,7 @@ export function subscribeToSupportRequests(
         return {
           id: String(data.ticketId || docSnap.id),
           firestoreDocId: docSnap.id,
-          customerName: String(data.customerName || 'Aarav Sharma'),
+          customerName: String(data.customerName || 'Bharat Center Customer'),
           mobile: String(data.mobile || '+91 98XXXXXX10'),
           orderRef: String(data.orderRef || 'General'),
           serviceLabel: String(data.serviceLabel || 'Customer Support'),

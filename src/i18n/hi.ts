@@ -34,7 +34,7 @@ export const hi: TranslationSchema = {
     primaryCta: 'सेवाएँ देखें',
     secondaryCta: 'ऑर्डर ट्रैक करें',
     quickTrackLabel: 'अपना ऑर्डर तुरंत ट्रैक करें',
-    quickTrackPlaceholder: 'ऑर्डर आईडी दर्ज करें (जैसे ORD-1001)',
+    quickTrackPlaceholder: 'ऑर्डर आईडी दर्ज करें',
     quickTrackButton: 'ट्रैक करें',
     servicesSectionTitle: 'ऑनलाइन सेवाएँ',
     servicesSectionSubtitle:

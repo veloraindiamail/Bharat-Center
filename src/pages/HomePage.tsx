@@ -12,7 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {type CategorySlug} from '../data/mockCatalogue';
-import {MOCK_FAQS, MOCK_PARENT_ORDERS} from '../data/mockPreviewData';
+import {MOCK_FAQS} from '../data/mockPreviewData';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
 import {BrandMark} from '../components/BrandMark';
@@ -152,7 +152,7 @@ const ServiceTileVector: React.FC<{id: CategorySlug | 'all-services'}> = ({id}) 
 
 export const HomePage: React.FC = () => {
   const {pick} = useLocalization();
-  const {serviceCategories} = usePreviewState();
+  const {serviceCategories, orders} = usePreviewState();
   const navigate = useNavigate();
 
   // Search state
@@ -224,11 +224,11 @@ export const HomePage: React.FC = () => {
     e.preventDefault();
     const cleaned = trackInput.trim().toUpperCase();
     if (!cleaned) {
-      setTrackFeedback('Please enter an Order ID or Service ID (e.g., ORD-1001 or PAN-1001).');
+      setTrackFeedback('Please enter your Order ID or Service ID to track progress.');
       return;
     }
 
-    const matchedParent = MOCK_PARENT_ORDERS.find(
+    const matchedParent = orders.find(
       (order) =>
         order.id.toUpperCase() === cleaned ||
         order.children.some((child) => child.id.toUpperCase() === cleaned)
@@ -248,7 +248,7 @@ export const HomePage: React.FC = () => {
     }
 
     setTrackFeedback(
-      `No order found for "${cleaned}". Please check your Order ID or view your orders list.`
+      `No order found for "${cleaned}". Sign in and check your My Orders list for active Order IDs.`
     );
   };
 
@@ -650,24 +650,9 @@ export const HomePage: React.FC = () => {
               </form>
             </div>
 
-            {/* Subtle quick-fill sample IDs & polite inline not-found feedback */}
+            {/* Helper footer & link to My Orders */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px] text-blue-100/80">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <span>Try sample ID:</span>
-                {['ORD-1001', 'VOT-1001', 'ORD-1002'].map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setTrackInput(id);
-                      setTrackFeedback(null);
-                    }}
-                    className="font-mono font-bold text-white underline decoration-white/40 underline-offset-2 hover:text-[#FCD34D] cursor-pointer"
-                  >
-                    {id}
-                  </button>
-                ))}
-              </div>
+              <span>Enter the Order ID from your payment confirmation to check status.</span>
               <Link
                 to="/orders"
                 className="font-semibold text-[#FCD34D] hover:underline whitespace-nowrap"

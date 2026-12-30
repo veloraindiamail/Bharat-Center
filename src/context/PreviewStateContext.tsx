@@ -8,8 +8,6 @@ import {
 } from '../components/AdminAuthGate';
 import type {ServiceCategory, SubServiceOption} from '../data/mockCatalogue';
 import {
-  MOCK_NOTIFICATIONS,
-  MOCK_SAVED_DOCUMENTS,
   type CustomerUserProfile,
   type MockNotification,
   type MockParentOrder,
@@ -33,18 +31,23 @@ import {
 import {
   DEFAULT_SUPPORT_REQUESTS,
   buildServiceCategoriesFromList,
+  createNotificationInFirestore,
   createOrderInFirestore,
   createServiceInFirestore,
   createSupportRequestInFirestore,
   deleteServiceInFirestore,
   getDefaultFlatServices,
   getUserProfileFromFirestore,
+  markAllNotificationsReadInFirestore,
+  markNotificationReadInFirestore,
   saveUserProfileToFirestore,
   seedServicesIfEmpty,
+  subscribeToCustomerOrders,
   subscribeToFirestoreOrders,
   subscribeToFirestoreServices,
   subscribeToFirestoreUsers,
   subscribeToSupportRequests,
+  subscribeToUserNotifications,
   updateOrderInFirestore,
   updateServiceInFirestore,
   updateSupportRequestResolvedInFirestore,
@@ -52,6 +55,7 @@ import {
 
 const SUPPORT_CACHE_KEY = 'bharat_center_support_requests_v1';
 const SERVICES_CACHE_KEY = 'bharat_center_services_v1';
+const NOTIFICATIONS_CACHE_KEY = 'bharat_center_notifications_v1';
 const PENDING_SERVICE_STORAGE_KEY = 'bharat_center_pending_service_v1';
 const RETURN_PAGE_STORAGE_KEY = 'bharat_center_return_page_v1';
 const CUSTOMER_PROFILE_CACHE_KEY = 'bharat_center_customer_profile_v1';
@@ -184,6 +188,59 @@ function saveCachedServices(items: SubServiceOption[]): void {
   }
 }
 
+function loadCachedNotificationsForUser(uid: string): MockNotification[] {
+  if (typeof window === 'undefined' || !uid) return [];
+  try {
+    const raw = window.localStorage.getItem(NOTIFICATIONS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return (parsed as MockNotification[])
+        .filter((n) => n && n.userId === uid)
+        .sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCachedNotificationsForUser(uid: string, items: MockNotification[]): void {
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    const raw = window.localStorage.getItem(NOTIFICATIONS_CACHE_KEY);
+    const existing: MockNotification[] = raw ? (JSON.parse(raw) as MockNotification[]) : [];
+    const others = Array.isArray(existing) ? existing.filter((n) => n && n.userId !== uid) : [];
+    const scoped = items.map((n) => ({...n, userId: uid}));
+    window.localStorage.setItem(NOTIFICATIONS_CACHE_KEY, JSON.stringify([...scoped, ...others]));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function appendCachedNotificationForUser(uid: string, notif: MockNotification): void {
+  if (!uid) return;
+  const current = loadCachedNotificationsForUser(uid);
+  const next = [{...notif, userId: uid}, ...current.filter((n) => n.id !== notif.id)];
+  saveCachedNotificationsForUser(uid, next);
+}
+
+function extractDocumentsFromOrders(ordersList: MockParentOrder[]): MockSavedDocument[] {
+  return ordersList.flatMap((order) =>
+    order.children.flatMap((child) =>
+      (child.uploadedDocuments ?? []).map((doc) => ({
+        id: `doc-${child.id}-${doc.id}`,
+        label: doc.fileName,
+        type: doc.slotLabel.replace(/^Upload\s+/i, ''),
+        mime: doc.mimeType ?? 'application/octet-stream',
+        sizeLabel: doc.sizeLabel,
+        uploadedAt: order.createdAt.split(',')[0] ?? 'Today',
+        linkedOrderIds: [child.id],
+      }))
+    )
+  );
+}
+
 function isSyntheticMobileEmail(email?: string | null): boolean {
   if (!email) return true;
   const lower = email.toLowerCase();
@@ -278,7 +335,7 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
   const [allServices, setAllServices] = useState<SubServiceOption[]>(() => loadCachedServices());
   const [servicesLoading, setServicesLoading] = useState<boolean>(true);
 
-  const [orders, setOrders] = useState<MockParentOrder[]>(() => loadOrders());
+  const [orders, setOrders] = useState<MockParentOrder[]>([]);
   const [supportRequests, setSupportRequests] = useState<SupportCallbackRequest[]>(() =>
     loadCachedSupportRequests()
   );
@@ -287,8 +344,8 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
     () => loadPendingDraft()
   );
   const [basket, setBasket] = useState<SubServiceOption[]>([]);
-  const [notifications, setNotifications] = useState<MockNotification[]>(MOCK_NOTIFICATIONS);
-  const [documents, setDocuments] = useState<MockSavedDocument[]>(MOCK_SAVED_DOCUMENTS);
+  const [notifications, setNotifications] = useState<MockNotification[]>([]);
+  const [documents, setDocuments] = useState<MockSavedDocument[]>([]);
   // Strictly unchecked by default per Addendum A5
   const [whatsappConsent, setWhatsappConsent] = useState<boolean>(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(false);
@@ -455,6 +512,9 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
       await signOut(auth);
       setAuthUser(null);
       setCustomerProfile(null);
+      setOrders([]);
+      setNotifications([]);
+      setDocuments([]);
       saveCachedCustomerProfile(null);
     } catch (err) {
       console.warn('[Bharat Center Auth] Customer logout error:', err);
@@ -488,30 +548,11 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
     };
   }, [syncCustomerProfile]);
 
-  // Real-time Firestore listeners (automatically re-subscribe when Admin authenticates;
-  // gracefully fall back to localStorage cached orders on permission-denied for customers)
+  // Real-time Firestore listeners strictly scoped by auth state:
+  // - Guest (no authUser): zero orders, zero notifications, zero documents.
+  // - Customer: only orders & notifications where userId == authUser.uid.
+  // - Admin: all real Firestore orders, users, and support requests.
   useEffect(() => {
-    const unsubscribeOrders = subscribeToFirestoreOrders(
-      (liveOrders) => {
-        setOrders(liveOrders);
-        saveOrders(liveOrders);
-      },
-      () => {
-        // Graceful fallback to locally cached orders without crashing or showing error banners
-        setOrders((prev) => (prev.length > 0 ? prev : loadOrders()));
-      }
-    );
-
-    const unsubscribeSupport = subscribeToSupportRequests(
-      (liveRequests) => {
-        setSupportRequests(liveRequests);
-        saveCachedSupportRequests(liveRequests);
-      },
-      () => {
-        setSupportRequests((prev) => (prev.length > 0 ? prev : loadCachedSupportRequests()));
-      }
-    );
-
     const unsubscribeServices = subscribeToFirestoreServices(
       (liveServices, isEmpty) => {
         if (isEmpty) {
@@ -529,9 +570,41 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
       }
     );
 
-    let unsubscribeUsers: (() => void) | null = null;
-    if (isAuthorizedAdmin(authUser)) {
-      unsubscribeUsers = subscribeToFirestoreUsers(
+    if (!authUser) {
+      setOrders([]);
+      setNotifications([]);
+      setDocuments([]);
+      setRegisteredUsers([]);
+      return () => {
+        unsubscribeServices();
+      };
+    }
+
+    const isAdmin = isAuthorizedAdmin(authUser);
+
+    if (isAdmin) {
+      setNotifications([]);
+      const unsubscribeOrders = subscribeToFirestoreOrders(
+        (liveOrders) => {
+          setOrders(liveOrders);
+          saveOrders(liveOrders);
+        },
+        () => {
+          setOrders((prev) => (prev.length > 0 ? prev : loadOrders()));
+        }
+      );
+
+      const unsubscribeSupport = subscribeToSupportRequests(
+        (liveRequests) => {
+          setSupportRequests(liveRequests);
+          saveCachedSupportRequests(liveRequests);
+        },
+        () => {
+          setSupportRequests((prev) => (prev.length > 0 ? prev : loadCachedSupportRequests()));
+        }
+      );
+
+      const unsubscribeUsers = subscribeToFirestoreUsers(
         (liveUsers) => {
           setRegisteredUsers(liveUsers);
         },
@@ -539,15 +612,50 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
           // Silently ignore permission errors if rules haven't been updated yet
         }
       );
-    } else {
-      setRegisteredUsers([]);
+
+      return () => {
+        unsubscribeServices();
+        unsubscribeOrders();
+        unsubscribeSupport();
+        unsubscribeUsers();
+      };
     }
 
+    // Logged-in Customer: strictly scope orders, documents, and notifications to authUser.uid
+    const uid = authUser.uid;
+    setRegisteredUsers([]);
+
+    const unsubscribeCustomerOrders = subscribeToCustomerOrders(
+      uid,
+      (liveOrders) => {
+        setOrders(liveOrders);
+        setDocuments(extractDocumentsFromOrders(liveOrders));
+        // Preserve other users' local cache entries if any, updating this user's orders cleanly
+        const otherCached = loadOrders().filter((o) => o.userId && o.userId !== uid);
+        saveOrders([...liveOrders, ...otherCached]);
+      },
+      () => {
+        const userCached = loadOrders().filter((o) => o.userId === uid);
+        setOrders(userCached);
+        setDocuments(extractDocumentsFromOrders(userCached));
+      }
+    );
+
+    const unsubscribeNotifications = subscribeToUserNotifications(
+      uid,
+      (liveNotifications) => {
+        setNotifications(liveNotifications);
+        saveCachedNotificationsForUser(uid, liveNotifications);
+      },
+      () => {
+        setNotifications(loadCachedNotificationsForUser(uid));
+      }
+    );
+
     return () => {
-      unsubscribeOrders();
-      unsubscribeSupport();
       unsubscribeServices();
-      unsubscribeUsers?.();
+      unsubscribeCustomerOrders();
+      unsubscribeNotifications();
     };
   }, [authUser]);
 
@@ -592,21 +700,38 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
   );
 
   const refreshOrdersFromStorage = useCallback(() => {
-    setOrders(loadOrders());
+    const currentUser = authUserRef.current;
+    if (!currentUser) {
+      setOrders([]);
+      setDocuments([]);
+      return;
+    }
+    if (isAuthorizedAdmin(currentUser)) {
+      setOrders(loadOrders());
+      return;
+    }
+    const scoped = loadOrders().filter((o) => o.userId === currentUser.uid);
+    setOrders(scoped);
+    setDocuments(extractDocumentsFromOrders(scoped));
   }, []);
 
-  // Cross-tab fallback sync
+  // Cross-tab fallback sync strictly scoped to the active user
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
       if (e.key === ORDERS_STORAGE_KEY) {
-        setOrders(loadOrders());
+        refreshOrdersFromStorage();
+      } else if (e.key === NOTIFICATIONS_CACHE_KEY) {
+        const currentUser = authUserRef.current;
+        if (currentUser && !isAuthorizedAdmin(currentUser)) {
+          setNotifications(loadCachedNotificationsForUser(currentUser.uid));
+        }
       } else if (e.key === SUPPORT_CACHE_KEY) {
         setSupportRequests(loadCachedSupportRequests());
       }
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+  }, [refreshOrdersFromStorage]);
 
   const setPendingApplicationDraft = useCallback((draft: PendingApplicationDraft | null) => {
     setPendingDraftState(draft);
@@ -625,7 +750,7 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
         input.customerName?.trim() ||
         activeProfile?.fullName ||
         activeUser?.displayName ||
-        'Aarav Sharma';
+        'Bharat Center Customer';
       const resolvedEmail =
         input.customerEmail?.trim() ||
         (activeProfile?.email && !isSyntheticMobileEmail(activeProfile.email)
@@ -651,8 +776,11 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
 
       // Optimistic local state update so receipt & My Orders respond immediately
       const updatedOrders = [newOrder, ...currentOrders];
-      saveOrders(updatedOrders);
       setOrders(updatedOrders);
+      const otherCachedOrders = loadOrders().filter(
+        (o) => o.id !== newOrder.id && (!activeUser?.uid || o.userId !== activeUser.uid)
+      );
+      saveOrders([newOrder, ...updatedOrders.filter((o) => o.id !== newOrder.id && o.userId === activeUser?.uid), ...otherCachedOrders]);
 
       // Persist live to Cloud Firestore `orders` collection
       void createOrderInFirestore(newOrder)
@@ -661,7 +789,13 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
             const attached = prev.map((o) =>
               o.id === newOrder.id ? {...o, firestoreDocId} : o
             );
-            saveOrders(attached);
+            const otherStored = loadOrders().filter(
+              (o) => o.id !== newOrder.id && (!activeUser?.uid || o.userId !== activeUser.uid)
+            );
+            saveOrders([
+              ...attached.filter((o) => !activeUser?.uid || o.userId === activeUser.uid),
+              ...otherStored,
+            ]);
             return attached;
           });
         })
@@ -694,6 +828,8 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
 
       const paymentNotif: MockNotification = {
         id: `notif-pay-${newOrder.id}`,
+        userId: newOrder.userId,
+        createdAtMs: Date.now(),
         type: 'payment',
         title: {
           en: `Payment Verified · ${newOrder.id}`,
@@ -707,7 +843,13 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
         orderLink: firstChild ? `/orders/${newOrder.id}/service/${firstChild.id}` : `/orders/${newOrder.id}`,
         read: false,
       };
-      setNotifications((prev) => [paymentNotif, ...prev]);
+      if (newOrder.userId) {
+        appendCachedNotificationForUser(newOrder.userId, paymentNotif);
+        setNotifications((prev) => [paymentNotif, ...prev.filter((n) => n.id !== paymentNotif.id)]);
+        void createNotificationInFirestore(newOrder.userId, paymentNotif).catch((err) => {
+          reportFirestoreError('saving payment notification', err);
+        });
+      }
 
       // Clear checkout state after order creation
       setBasket([]);
@@ -737,28 +879,39 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
         });
       }
 
-      const statusNotif: MockNotification = {
-        id: `notif-status-${childOrderId}-${Date.now()}`,
-        type: nextStatus === 'Completed' ? 'output' : 'status',
-        title: {
-          en: `${childOrderId} updated to ${nextStatus}`,
-          hi: `${childOrderId} की स्थिति अब ${nextStatus} है`,
-        },
-        body: {
-          en:
-            nextStatus === 'Completed'
-              ? 'Your application is completed and ready for download inside My Orders.'
-              : `Bharat Center team updated your application status to ${nextStatus}.`,
-          hi:
-            nextStatus === 'Completed'
-              ? 'आपका आवेदन पूर्ण हो गया है और डाउनलोड के लिए तैयार है।'
-              : `भारत सेंटर टीम ने आपके आवेदन की स्थिति ${nextStatus} कर दी है।`,
-        },
-        timestamp: formatShortTimelineTimestamp(),
-        orderLink: `/orders/${parentOrderId}/service/${childOrderId}`,
-        read: false,
-      };
-      setNotifications((prev) => [statusNotif, ...prev]);
+      const targetUserId = updatedParent?.userId;
+      if (targetUserId) {
+        const statusNotif: MockNotification = {
+          id: `notif-status-${childOrderId}-${Date.now()}`,
+          userId: targetUserId,
+          createdAtMs: Date.now(),
+          type: nextStatus === 'Completed' ? 'output' : 'status',
+          title: {
+            en: `${childOrderId} updated to ${nextStatus}`,
+            hi: `${childOrderId} की स्थिति अब ${nextStatus} है`,
+          },
+          body: {
+            en:
+              nextStatus === 'Completed'
+                ? 'Your application is completed and ready for download inside My Orders.'
+                : `Bharat Center team updated your application status to ${nextStatus}.`,
+            hi:
+              nextStatus === 'Completed'
+                ? 'आपका आवेदन पूर्ण हो गया है और डाउनलोड के लिए तैयार है।'
+                : `भारत सेंटर टीम ने आपके आवेदन की स्थिति ${nextStatus} कर दी है।`,
+          },
+          timestamp: formatShortTimelineTimestamp(),
+          orderLink: `/orders/${parentOrderId}/service/${childOrderId}`,
+          read: false,
+        };
+        appendCachedNotificationForUser(targetUserId, statusNotif);
+        if (authUserRef.current?.uid === targetUserId) {
+          setNotifications((prev) => [statusNotif, ...prev]);
+        }
+        void createNotificationInFirestore(targetUserId, statusNotif).catch((err) => {
+          reportFirestoreError('saving status notification', err);
+        });
+      }
     },
     [reportFirestoreError]
   );
@@ -772,8 +925,9 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
       queryNote: string;
     }) => {
       const activeProfile = customerProfileRef.current;
-      const customerName = input.customerName?.trim() || activeProfile?.fullName || 'Aarav Sharma';
-      const mobile = input.mobile?.trim() || activeProfile?.mobile || '+91 98765 43210';
+      const customerName =
+        input.customerName?.trim() || activeProfile?.fullName || 'Bharat Center Customer';
+      const mobile = input.mobile?.trim() || activeProfile?.mobile || '+91 98XXXXXX10';
       const orderRef = input.orderRef.trim() || 'General';
       const serviceLabel = input.serviceLabel.trim() || 'Customer Support';
       const queryNote = input.queryNote.trim();
@@ -843,14 +997,41 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
 
   const isInBasket = (serviceId: string) => basket.some((item) => item.id === serviceId);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount = authUser && !isAuthorizedAdmin(authUser)
+    ? notifications.filter((n) => !n.read).length
+    : 0;
 
   const markNotificationRead = (id: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? {...n, read: true} : n)));
+    const uid = authUserRef.current?.uid;
+    setNotifications((prev) => {
+      const next = prev.map((n) => (n.id === id ? {...n, read: true} : n));
+      if (uid) saveCachedNotificationsForUser(uid, next);
+      return next;
+    });
+    const target = notifications.find((n) => n.id === id);
+    const firestoreId = target?.firestoreDocId || id;
+    if (uid) {
+      void markNotificationReadInFirestore(firestoreId).catch(() => {
+        // Ignore if notification exists only in local cache
+      });
+    }
   };
 
   const markAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({...n, read: true})));
+    const uid = authUserRef.current?.uid;
+    const unreadIds = notifications
+      .filter((n) => !n.read)
+      .map((n) => n.firestoreDocId || n.id);
+    setNotifications((prev) => {
+      const next = prev.map((n) => ({...n, read: true}));
+      if (uid) saveCachedNotificationsForUser(uid, next);
+      return next;
+    });
+    if (uid && unreadIds.length > 0) {
+      void markAllNotificationsReadInFirestore(unreadIds).catch(() => {
+        // Ignore if any notification exists only in local cache
+      });
+    }
   };
 
   const renameDocument = (id: string, nextLabel: string) => {

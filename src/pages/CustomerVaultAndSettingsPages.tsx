@@ -208,7 +208,15 @@ export const DocumentsVaultPage: React.FC = () => {
 
 export const NotificationsPage: React.FC = () => {
   const {t, pick} = useLocalization();
-  const {notifications, unreadCount, markNotificationRead, markAllNotificationsRead} = usePreviewState();
+  const {
+    authUser,
+    notifications,
+    unreadCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+    setPendingServiceToApply,
+    setReturnPage,
+  } = usePreviewState();
 
   return (
     <div className="space-y-6">
@@ -219,61 +227,102 @@ export const NotificationsPage: React.FC = () => {
             In-app notification history with direct links to your child service orders.
           </p>
         </div>
-        {unreadCount > 0 && (
+        {authUser && unreadCount > 0 && (
           <button
             type="button"
             onClick={markAllNotificationsRead}
-            className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-[#2563EB] hover:border-blue-300 hover:bg-blue-50/50 transition-colors"
+            className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-[#2563EB] hover:border-blue-300 hover:bg-blue-50/50 transition-colors cursor-pointer"
           >
             Mark all as read
           </button>
         )}
       </div>
 
-      <div className="fintech-card divide-y divide-slate-100 rounded-2xl overflow-hidden">
-        {notifications.map((notif) => (
-          <div
-            key={notif.id}
-            className={`p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
-              notif.read ? 'bg-white' : 'bg-blue-50/45'
-            }`}
+      {!authUser ? (
+        <div className="fintech-card rounded-2xl p-8 sm:p-10 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF5FF] text-[#1662D4]">
+            <Bell className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              Sign in to view your notifications
+            </h2>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              Receive real-time alerts for payment confirmations, team status updates, and completed documents.
+            </p>
+          </div>
+          <Link
+            to="/signup"
+            onClick={() => {
+              setPendingServiceToApply(null);
+              setReturnPage('/notifications');
+            }}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[#124FAD] transition-colors"
           >
-            <div className="flex items-start gap-3">
-              <Bell
-                className={`mt-0.5 h-4 w-4 shrink-0 ${notif.read ? 'text-slate-400' : 'text-[#2563EB]'}`}
-                aria-hidden="true"
-              />
-              <div>
-                <p className="text-sm font-semibold text-[#0F172A]">
-                  {pick(notif.title)}{' '}
-                  {!notif.read && <span className="text-xs font-semibold text-[#2563EB]">· Unread</span>}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">{pick(notif.body)}</p>
-                <p className="mt-1.5 font-mono text-[11px] text-slate-400">{notif.timestamp}</p>
+            <LogIn className="h-4 w-4" aria-hidden="true" />
+            <span>Sign In / Create Account</span>
+          </Link>
+        </div>
+      ) : notifications.length === 0 ? (
+        <div className="fintech-card rounded-2xl p-8 sm:p-10 text-center space-y-3">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF5FF] text-[#1662D4]">
+            <Bell className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              You&apos;re all caught up!
+            </h2>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              No notifications yet. Updates about your orders and payments will appear here.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="fintech-card divide-y divide-slate-100 rounded-2xl overflow-hidden">
+          {notifications.map((notif) => (
+            <div
+              key={notif.id}
+              className={`p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 ${
+                notif.read ? 'bg-white' : 'bg-blue-50/45'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <Bell
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${notif.read ? 'text-slate-400' : 'text-[#2563EB]'}`}
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-[#0F172A]">
+                    {pick(notif.title)}{' '}
+                    {!notif.read && <span className="text-xs font-semibold text-[#2563EB]">· Unread</span>}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{pick(notif.body)}</p>
+                  <p className="mt-1.5 font-mono text-[11px] text-slate-400">{notif.timestamp}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 shrink-0">
+                {!notif.read && (
+                  <button
+                    type="button"
+                    onClick={() => markNotificationRead(notif.id)}
+                    className="text-xs font-medium text-slate-600 hover:text-[#2563EB] cursor-pointer"
+                  >
+                    Mark read
+                  </button>
+                )}
+                <Link
+                  to={notif.orderLink}
+                  onClick={() => markNotificationRead(notif.id)}
+                  className="inline-flex min-h-[36px] items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-[#0F172A] hover:border-blue-300 hover:bg-blue-50/50 hover:text-[#2563EB] transition-colors whitespace-nowrap"
+                >
+                  Open Order →
+                </Link>
               </div>
             </div>
-
-            <div className="flex items-center gap-3 shrink-0">
-              {!notif.read && (
-                <button
-                  type="button"
-                  onClick={() => markNotificationRead(notif.id)}
-                  className="text-xs font-medium text-slate-600 hover:text-[#2563EB]"
-                >
-                  Mark read
-                </button>
-              )}
-              <Link
-                to={notif.orderLink}
-                onClick={() => markNotificationRead(notif.id)}
-                className="inline-flex min-h-[36px] items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-[#0F172A] hover:border-blue-300 hover:bg-blue-50/50 hover:text-[#2563EB] transition-colors whitespace-nowrap"
-              >
-                Open Order →
-              </Link>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

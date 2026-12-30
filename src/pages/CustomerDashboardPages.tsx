@@ -13,6 +13,7 @@ import {
   FileText,
   List,
   ListFilter,
+  LogIn,
   MapPin,
   Package,
   Receipt,
@@ -35,7 +36,18 @@ import {PaymentGatewayCheckout} from '../components/PaymentGatewayCheckout';
 
 export const CustomerDashboardHome: React.FC = () => {
   const {t, pick} = useLocalization();
-  const {orders, basket, unreadCount} = usePreviewState();
+  const {authUser, customerProfile, orders, basket, unreadCount} = usePreviewState();
+
+  const subtitleText = authUser
+    ? [
+        customerProfile?.fullName || authUser.displayName || 'Bharat Center Customer',
+        customerProfile?.district && customerProfile?.state
+          ? `${customerProfile.district}, ${customerProfile.state}`
+          : customerProfile?.state || customerProfile?.district || '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : 'Sign in to track your applications and documents';
 
   const allChildren = orders.flatMap((o) => o.children);
   const latestOrder = orders[0];
@@ -50,7 +62,7 @@ export const CustomerDashboardHome: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-slate-500">
-            Aarav Sharma · Lucknow, Uttar Pradesh
+            {subtitleText}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#0F172A]">
             {t.nav.dashboard}
@@ -415,7 +427,13 @@ function getChildDateLabel(child: MockChildServiceOrder, parentCreatedAt: string
 
 export const OrdersListPage: React.FC = () => {
   const {t, pick} = useLocalization();
-  const {orders, refreshOrdersFromStorage} = usePreviewState();
+  const {
+    authUser,
+    orders,
+    refreshOrdersFromStorage,
+    setPendingServiceToApply,
+    setReturnPage,
+  } = usePreviewState();
   const [tab, setTab] = useState<OrderFilterTab>('all');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -651,7 +669,8 @@ export const OrdersListPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Scrollable Rounded Pill Filter Bar with Left/Right Chevron Controls */}
+      {/* Scrollable Rounded Pill Filter Bar with Left/Right Chevron Controls (shown when signed in) */}
+      {authUser && (
       <nav aria-label="Filter orders by status" className="relative flex items-center">
         {scrollState.canScrollLeft && (
           <div className="pointer-events-none absolute left-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-r from-[#F5F8FC] via-[#F5F8FC]/95 to-transparent pr-4">
@@ -715,6 +734,7 @@ export const OrdersListPage: React.FC = () => {
           </div>
         )}
       </nav>
+      )}
 
       {/* Orders Content Area (supports left/right touch swipe across status tabs) */}
       <div
@@ -722,7 +742,32 @@ export const OrdersListPage: React.FC = () => {
         onTouchEnd={handleContentTouchEnd}
         className="space-y-3"
       >
-        {isLoading ? (
+        {!authUser ? (
+          <div className="rounded-xl border border-[#DCE6F3] bg-white p-8 sm:p-10 text-center space-y-4 shadow-2xs">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF5FF] text-[#1662D4]">
+              <Package className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-[#0D2554]">
+                Sign in to view and track your orders
+              </h2>
+              <p className="text-xs text-[#486581] max-w-sm mx-auto">
+                Access your submitted applications, live status updates, payment receipts, and completed documents in one place.
+              </p>
+            </div>
+            <Link
+              to="/signup"
+              onClick={() => {
+                setPendingServiceToApply(null);
+                setReturnPage('/orders');
+              }}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[#124FAD] transition-colors"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>Sign In / Create Account</span>
+            </Link>
+          </div>
+        ) : isLoading ? (
           <div className="space-y-2.5">
             {[1, 2, 3].map((card) => (
               <div
@@ -761,22 +806,22 @@ export const OrdersListPage: React.FC = () => {
             </button>
           </div>
         ) : orders.length === 0 ? (
-          <div className="rounded-xl border border-[#DCE6F3] bg-white p-8 text-center space-y-3 shadow-2xs">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEF5FF] text-[#1662D4]">
-              <Package className="h-5 w-5" aria-hidden="true" />
+          <div className="rounded-xl border border-[#DCE6F3] bg-white p-8 sm:p-10 text-center space-y-4 shadow-2xs">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF5FF] text-[#1662D4]">
+              <Package className="h-6 w-6" aria-hidden="true" />
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-[#0D2554]">No Orders Yet</h2>
-              <p className="mt-0.5 text-xs text-[#486581] max-w-xs mx-auto">
-                Your applications will appear here after you place an order.
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-[#0D2554]">No Orders Yet</h2>
+              <p className="text-xs text-[#486581] max-w-sm mx-auto">
+                No orders yet. Explore services to place your first order!
               </p>
             </div>
             <Link
               to="/services"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1662D4] px-4 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-xs sm:text-sm font-semibold text-white hover:bg-[#124FAD] transition-colors"
             >
-              <span>Explore Services</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Browse Services</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         ) : filteredParents.length === 0 ? (

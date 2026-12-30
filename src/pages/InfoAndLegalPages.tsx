@@ -61,20 +61,17 @@ export const HowItWorksPage: React.FC = () => {
         <p className="text-sm leading-relaxed text-slate-600">
           When you request more than one service in a single checkout—for example PAN Correction,
           Voter ID Address Shifting, and GST Registration—Bharat Center creates one{' '}
-          <strong className="font-mono text-[#0F172A]">Parent Order (ORD-1001)</strong> for the
-          combined PhonePe receipt and separate{' '}
-          <strong className="font-mono text-[#0F172A]">
-            Child Service Orders (PAN-1001, VOT-1001, GST-1001)
-          </strong>
-          . Each child order progresses independently so one finished deliverable never waits on
-          another.
+          <strong className="text-[#0F172A]">Parent Order</strong> for the combined payment receipt
+          and separate{' '}
+          <strong className="text-[#0F172A]">Child Service Orders</strong> for each service. Each
+          child order progresses independently so one finished deliverable never waits on another.
         </p>
         <div className="pt-2">
           <Link
-            to="/orders/ORD-1001"
+            to="/orders"
             className="text-sm font-semibold text-[#2563EB] hover:underline"
           >
-            Inspect multi-service order ORD-1001 →
+            Go to My Orders →
           </Link>
         </div>
       </div>
@@ -262,7 +259,7 @@ export const SupportPage: React.FC = () => {
                 type="text"
                 value={orderRef}
                 onChange={(e) => setOrderRef(e.target.value)}
-                placeholder="e.g. ORD-1001 or PAN-1001"
+                placeholder="Enter your Order ID (optional)"
                 className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-[#0F172A] placeholder:font-sans focus:border-[#2563EB] focus:outline-none"
               />
             </div>
