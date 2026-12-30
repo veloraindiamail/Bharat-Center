@@ -26,6 +26,7 @@ import {
 import {type CategorySlug} from '../data/mockCatalogue';
 import {
   OTP_COORDINATION_NOTICE,
+  OTP_COORDINATION_NOTICE_HI,
   SERVICE_DETAIL_CONTENT,
 } from '../data/serviceDetailContent';
 import {useLocalization} from '../i18n/LocalizationContext';
@@ -230,9 +231,9 @@ export const CategoryDetailPage: React.FC = () => {
   if (!category) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-[#0F172A]">Category not found</h1>
+        <h1 className="text-2xl font-bold text-[#0F172A]">{t.services.categoryNotFound}</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Please select an available service category from the catalogue.
+          {t.services.categoryNotFoundHint}
         </p>
         <Link
           to="/services"
@@ -266,7 +267,7 @@ export const CategoryDetailPage: React.FC = () => {
           {headingText}
         </h1>
         <p className="mt-1 text-[13px] sm:text-sm text-[#475569]">
-          Select a service option below to start your application
+          {t.services.selectOptionSubtitle}
         </p>
       </div>
 
@@ -290,7 +291,7 @@ export const CategoryDetailPage: React.FC = () => {
           const footerMeta =
             locale === 'en' && visual?.footerOverrideEn
               ? visual.footerOverrideEn
-              : `${docCount} ${docCount === 1 ? 'document' : 'documents'} required`;
+              : `${docCount} ${docCount === 1 ? t.services.documentSingular : t.services.documentPlural}`;
           const isPrimary = index === 0;
 
           return (
@@ -340,7 +341,7 @@ export const CategoryDetailPage: React.FC = () => {
                 </div>
                 {isPrimary && (
                   <span className="inline-flex items-center justify-center rounded-full border border-[#2563EB] bg-white px-3 py-0.5 text-[11px] font-semibold text-[#1D4ED8] group-hover:bg-[#1D4ED8] group-hover:text-white transition-colors whitespace-nowrap">
-                    Apply Now
+                    {t.services.applyNow}
                   </span>
                 )}
               </div>
@@ -351,13 +352,15 @@ export const CategoryDetailPage: React.FC = () => {
 
       {/* Bottom Need Assistance? Help Strip */}
       <section
-        aria-label="Need assistance"
+        aria-label={t.services.needAssistance}
         className="flex items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 shadow-[0_2px_8px_-4px_rgba(15,23,42,0.05)]"
       >
         <div className="min-w-0">
-          <h2 className="text-[13px] sm:text-sm font-bold text-[#0B162C]">Need Assistance?</h2>
+          <h2 className="text-[13px] sm:text-sm font-bold text-[#0B162C]">
+            {t.services.needAssistance}
+          </h2>
           <p className="mt-0.5 text-xs text-[#475569]">
-            Quick guided help available on call.
+            {t.services.callSupportHint}
           </p>
         </div>
 
@@ -366,7 +369,7 @@ export const CategoryDetailPage: React.FC = () => {
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs sm:text-[13px] font-bold text-[#1D4ED8] hover:bg-blue-50 hover:text-[#1E3A8A] transition-colors whitespace-nowrap"
         >
           <PhoneCall className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Call Support</span>
+          <span>{t.services.callSupport}</span>
         </Link>
       </section>
     </div>
@@ -399,7 +402,7 @@ export const ServiceDetailPage: React.FC = () => {
   if (!match) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-[#0F172A]">Service option not found</h1>
+        <h1 className="text-2xl font-bold text-[#0F172A]">{t.services.serviceNotFound}</h1>
         <Link
           to="/services"
           className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
@@ -414,29 +417,37 @@ export const ServiceDetailPage: React.FC = () => {
   const {category, service} = match;
   const added = isInBasket(service.id);
   const content = SERVICE_DETAIL_CONTENT[service.id];
+  const isHindi = locale === 'hi';
 
-  const pageTitle =
-    locale === 'en' && content?.displayTitle ? content.displayTitle : pick(service.title);
-  const requiredDocsList =
-    service.requiredDocuments.length > 0
+  const pageTitle = isHindi
+    ? content?.displayTitleHi || pick(service.title)
+    : content?.displayTitle || pick(service.title);
+
+  const requiredDocsList = isHindi && content?.requiredDocumentsHi?.length
+    ? content.requiredDocumentsHi
+    : service.requiredDocuments.length > 0
       ? service.requiredDocuments.map((doc) => pick(doc.label))
       : content?.requiredDocuments ?? [];
-  const mandatorySubtitle =
-    content?.mandatoryLine ??
-    `${requiredDocsList.length} ${
-      requiredDocsList.length === 1 ? 'document is' : 'documents are'
-    } mandatory for this application`;
-  const importantDetailsList = content?.importantDetails ?? [
-    `Team assistance completed within ${pick(service.teamEtaLabel)}.`,
-    pick(service.officialChargesNote),
-  ];
+
+  const mandatorySubtitle = `${requiredDocsList.length} ${
+    requiredDocsList.length === 1 ? t.services.mandatoryOne : t.services.mandatoryMany
+  }`;
+
+  const importantDetailsList = isHindi && content?.importantDetailsHi?.length
+    ? content.importantDetailsHi
+    : content?.importantDetails ?? [
+        pick(service.teamEtaLabel),
+        pick(service.officialChargesNote),
+      ];
+
+  const otpNoticeText = isHindi ? OTP_COORDINATION_NOTICE_HI : OTP_COORDINATION_NOTICE;
 
   const handleAddToBasket = () => {
     addToBasket(service);
     setToastMessage(
       added
-        ? `${pageTitle} is already in your basket.`
-        : `${pageTitle} added to your basket.`
+        ? `${pageTitle} ${t.services.toastAlreadySuffix}`
+        : `${pageTitle} ${t.services.toastAddedSuffix}`
     );
   };
 
@@ -464,7 +475,7 @@ export const ServiceDetailPage: React.FC = () => {
           className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-600 hover:text-blue-600 transition-colors"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back</span>
+          <span>{t.services.back}</span>
         </Link>
 
         <h1 className="mt-2.5 text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#0B162C] leading-tight">
@@ -488,7 +499,7 @@ export const ServiceDetailPage: React.FC = () => {
             id="required-documents-heading"
             className="text-[15px] sm:text-base font-bold text-[#0B162C]"
           >
-            Required Documents
+            {t.services.documentsTitle}
           </h2>
         </div>
 
@@ -527,12 +538,12 @@ export const ServiceDetailPage: React.FC = () => {
             id="otp-coordination-heading"
             className="text-[15px] sm:text-base font-bold text-amber-950"
           >
-            Possible OTP / Phone Coordination
+            {t.services.otpCallNoticeTitle}
           </h2>
         </div>
 
         <p className="mt-2.5 text-[13px] sm:text-sm leading-relaxed text-amber-950/90">
-          {OTP_COORDINATION_NOTICE}
+          {otpNoticeText}
         </p>
       </section>
 
@@ -552,7 +563,7 @@ export const ServiceDetailPage: React.FC = () => {
             id="important-details-heading"
             className="text-[15px] sm:text-base font-bold text-[#0B162C]"
           >
-            Important Details
+            {t.services.limitationsTitle}
           </h2>
         </div>
 
@@ -573,11 +584,11 @@ export const ServiceDetailPage: React.FC = () => {
 
       {/* 5. Bottom Charge Summary Strip & Dual Action Bar */}
       <section
-        aria-label="Service charge and actions"
+        aria-label={t.services.chargeLabel}
         className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3.5"
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-          <span className="text-sm font-semibold text-slate-600">Charge:</span>
+          <span className="text-sm font-semibold text-slate-600">{t.services.chargeLabel}</span>
           <span className="font-mono text-xl sm:text-2xl font-extrabold text-[#0B162C] tabular-nums">
             ₹{service.placeholderAssistanceFeeInr}
           </span>
@@ -592,12 +603,12 @@ export const ServiceDetailPage: React.FC = () => {
             {added ? (
               <>
                 <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>In Basket</span>
+                <span>{t.services.addedToBasket}</span>
               </>
             ) : (
               <>
                 <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Add to Basket</span>
+                <span>{t.services.startApply}</span>
               </>
             )}
           </button>
@@ -607,7 +618,7 @@ export const ServiceDetailPage: React.FC = () => {
             onClick={handleApplyNow}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 px-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:bg-blue-700 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
           >
-            <span>Apply</span>
+            <span>{t.services.applyButton}</span>
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </button>
         </div>
@@ -628,7 +639,7 @@ export const ServiceDetailPage: React.FC = () => {
             to="/checkout"
             className="shrink-0 text-xs font-semibold text-blue-300 hover:text-white underline whitespace-nowrap"
           >
-            View Basket
+            {t.services.viewBasket}
           </Link>
         </div>
       )}

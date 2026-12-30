@@ -7,6 +7,11 @@ interface LanguageDropdownProps {
   dark?: boolean;
 }
 
+/**
+ * - In header (`compact = true`): prominent, high-contrast segmented pill toggle (`EN | हिन्दी`)
+ *   for instant 1-tap switching on both desktop and mobile without crowding the logo.
+ * - In Settings (`compact = false`): full searchable 15-language Indian selector dropdown.
+ */
 export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
   compact = false,
   dark = false,
@@ -57,38 +62,92 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
     );
   }, [query]);
 
+  // Prominent EN | हिन्दी Segmented Pill Toggle for Headers (Desktop & Mobile)
+  if (compact) {
+    const isEnglish = locale === 'en';
+    const isHindi = locale === 'hi';
+
+    return (
+      <div
+        role="group"
+        aria-label="Language switcher (EN / हिन्दी)"
+        className={`inline-flex h-10 sm:h-[42px] items-center rounded-full border-2 p-0.5 transition-all shrink-0 ${
+          dark
+            ? 'border-white/30 bg-white/10 shadow-inner'
+            : 'border-[#1D63D8]/40 bg-[#EEF5FF] shadow-[0_2px_10px_-3px_rgba(29,99,216,0.22)]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setLocale('en')}
+          aria-pressed={isEnglish}
+          className={`inline-flex h-full items-center justify-center rounded-full px-2.5 sm:px-3.5 text-xs sm:text-[13px] font-extrabold tracking-tight transition-all cursor-pointer whitespace-nowrap ${
+            isEnglish
+              ? dark
+                ? 'bg-white text-[#0D2554] shadow-sm'
+                : 'bg-[#0D2554] text-white shadow-sm'
+              : dark
+                ? 'text-slate-200 hover:text-white'
+                : 'text-[#0D2554]/80 hover:text-[#0D2554]'
+          }`}
+        >
+          EN
+        </button>
+
+        <span
+          aria-hidden="true"
+          className={`h-4 w-px shrink-0 ${
+            dark ? 'bg-white/25' : 'bg-[#1D63D8]/25'
+          } ${isEnglish || isHindi ? 'opacity-0' : 'opacity-100'}`}
+        />
+
+        <button
+          type="button"
+          onClick={() => setLocale('hi')}
+          aria-pressed={isHindi}
+          className={`inline-flex h-full items-center justify-center rounded-full px-2.5 sm:px-3.5 text-xs sm:text-[13px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+            isHindi
+              ? dark
+                ? 'bg-white text-[#0D2554] shadow-sm'
+                : 'bg-[#1D63D8] text-white shadow-sm'
+              : dark
+                ? 'text-slate-200 hover:text-white'
+                : 'text-[#0D2554]/85 hover:text-[#1D63D8]'
+          }`}
+        >
+          हिन्दी
+        </button>
+      </div>
+    );
+  }
+
+  // Full 15-Language Searchable Dropdown (used in Profile & Settings)
   return (
-    <div ref={containerRef} className={`relative ${compact ? 'inline-block' : 'w-full sm:w-72'}`}>
+    <div ref={containerRef} className="relative w-full sm:w-72">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Select language (current: ${activeLanguage.englishName})`}
-        className={`inline-flex items-center justify-between gap-1.5 border transition-all whitespace-nowrap cursor-pointer ${
-          compact
-            ? 'h-9 sm:h-10 rounded-full px-3 sm:px-3.5 text-xs font-bold'
-            : 'h-11 w-full rounded-xl px-3.5 text-sm font-semibold'
-        } ${
+        className={`inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
           dark
-            ? 'border-white/15 bg-white/10 text-white hover:bg-white/20'
-            : 'border-[#DCE7F5] bg-white text-[#0D2554] shadow-[0_2px_8px_-3px_rgba(13,37,84,0.12)] hover:border-[#2563EB] hover:text-[#2563EB]'
+            ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+            : 'border-[#1D63D8]/30 bg-white text-[#0D2554] shadow-xs hover:border-[#1D63D8] hover:text-[#1D63D8]'
         }`}
       >
-        <span className="inline-flex items-center gap-1.5 min-w-0">
+        <span className="inline-flex items-center gap-2 min-w-0">
           <Globe
             strokeWidth={1.85}
-            className={`h-4 w-4 shrink-0 ${dark ? 'text-blue-300' : 'text-[#0D2554]'}`}
+            className={`h-4 w-4 shrink-0 ${dark ? 'text-blue-300' : 'text-[#1D63D8]'}`}
             aria-hidden="true"
           />
           <span className="truncate">
-            {compact
-              ? activeLanguage.shortCode
-              : `${activeLanguage.nativeName} (${activeLanguage.englishName})`}
+            {`${activeLanguage.nativeName} (${activeLanguage.englishName})`}
           </span>
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
             open ? 'rotate-180' : ''
           } ${dark ? 'text-slate-300' : 'text-[#0D2554]'}`}
           aria-hidden="true"
@@ -97,9 +156,7 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
 
       {open && (
         <div
-          className={`absolute z-50 mt-2 w-64 rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/12 overflow-hidden ${
-            compact ? 'right-0' : 'left-0 w-full sm:w-72'
-          }`}
+          className="absolute left-0 z-50 mt-2 w-full sm:w-72 rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/12 overflow-hidden"
           role="dialog"
           aria-label="Language selector"
         >
@@ -154,7 +211,7 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
                         setOpen(false);
                         setQuery('');
                       }}
-                      className={`flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left transition-colors ${
+                      className={`flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left transition-colors cursor-pointer ${
                         isSelected
                           ? 'bg-blue-50/80 text-[#2563EB]'
                           : 'text-[#0F172A] hover:bg-slate-50'

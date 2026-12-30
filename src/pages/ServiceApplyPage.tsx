@@ -13,7 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  APPLICATION_NOTE_BULLETS,
   SERVICE_APPLICATION_FORM_CONFIG,
   type AdditionalFieldConfig,
   type UploadSlotConfig,
@@ -33,7 +32,7 @@ interface UploadedFileInfo {
 export const ServiceApplyPage: React.FC = () => {
   const {categorySlug = '', serviceSlug = ''} = useParams();
   const navigate = useNavigate();
-  const {pick} = useLocalization();
+  const {t, locale, pick} = useLocalization();
   const {
     authUser,
     authInitialized,
@@ -147,13 +146,13 @@ export const ServiceApplyPage: React.FC = () => {
   if (!match) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-[#0B162C]">Service application not found</h1>
+        <h1 className="text-2xl font-bold text-[#0B162C]">{t.apply.notFound}</h1>
         <Link
           to="/services"
           className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 transition-colors"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back to Services</span>
+          <span>{t.apply.backToServices}</span>
         </Link>
       </div>
     );
@@ -162,14 +161,13 @@ export const ServiceApplyPage: React.FC = () => {
   const {category, service} = match;
   const config = SERVICE_APPLICATION_FORM_CONFIG[service.id];
 
-  const pageTitle = config?.pageTitle ?? `${pick(service.title)} Apply`;
+  const pageTitle =
+    locale === 'hi' ? pick(service.title) : config?.pageTitle ?? `${pick(service.title)} Apply`;
   const uploadSlots: UploadSlotConfig[] =
     service.requiredDocuments.length > 0
       ? service.requiredDocuments.map((doc) => ({
           id: doc.id,
-          label: pick(doc.label).toLowerCase().startsWith('upload ')
-            ? pick(doc.label)
-            : `Upload ${pick(doc.label)}`,
+          label: pick(doc.label),
           optional: !doc.required,
           hint: doc.formats,
         }))
@@ -242,19 +240,21 @@ export const ServiceApplyPage: React.FC = () => {
       const parts: string[] = [];
       if (missingDocIds.length > 0) {
         parts.push(
-          `${missingDocIds.length} required ${
-            missingDocIds.length === 1 ? 'document' : 'documents'
+          `${missingDocIds.length} ${
+            missingDocIds.length === 1 ? t.apply.validationDocOne : t.apply.validationDocMany
           }`
         );
       }
       if (missingFieldIds.length > 0) {
         parts.push(
-          `${missingFieldIds.length} mandatory ${
-            missingFieldIds.length === 1 ? 'field' : 'fields'
+          `${missingFieldIds.length} ${
+            missingFieldIds.length === 1 ? t.apply.validationFieldOne : t.apply.validationFieldMany
           }`
         );
       }
-      setValidationError(`Please complete ${parts.join(' and ')} before proceeding to payment.`);
+      setValidationError(
+        `${t.apply.validationPrefix} ${parts.join(` ${t.apply.validationAnd} `)} ${t.apply.validationSuffix}`
+      );
       return;
     }
 
@@ -332,7 +332,7 @@ export const ServiceApplyPage: React.FC = () => {
           {pageTitle}
         </h1>
         <p className="mt-1 text-xs sm:text-[13px] text-slate-500">
-          Upload clear documents and fill the required details below to proceed to payment.
+          {t.apply.pageSubtitle}
         </p>
       </header>
 
@@ -386,9 +386,9 @@ export const ServiceApplyPage: React.FC = () => {
                     {idx + 1}
                   </span>
                   {slot.optional ? (
-                    <span className="text-[10px] font-medium text-slate-400">Optional</span>
+                    <span className="text-[10px] font-medium text-slate-400">{t.apply.optional}</span>
                   ) : (
-                    <span className="text-[10px] font-semibold text-red-500">Required *</span>
+                    <span className="text-[10px] font-semibold text-red-500">{t.apply.requiredStar}</span>
                   )}
                 </div>
 
@@ -399,7 +399,7 @@ export const ServiceApplyPage: React.FC = () => {
                       aria-hidden="true"
                     />
                     <span className="mt-1 text-[11px] font-bold text-emerald-700">
-                      ✓ Uploaded
+                      ✓ {t.apply.uploaded}
                     </span>
                     <p
                       title={uploaded.name}
@@ -418,12 +418,12 @@ export const ServiceApplyPage: React.FC = () => {
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 transition-colors cursor-pointer"
                       >
                         <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                        <span>Replace</span>
+                        <span>{t.apply.replace}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRemoveFile(slot.id)}
-                        aria-label={`Remove ${slot.label}`}
+                        aria-label={`${t.apply.removeLabel} ${slot.label}`}
                         className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1 text-slate-500 hover:border-red-300 hover:text-red-600 transition-colors cursor-pointer"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -462,12 +462,12 @@ export const ServiceApplyPage: React.FC = () => {
           id="additional-info-heading"
           className="text-[15px] sm:text-base font-bold text-[#0B162C]"
         >
-          Additional Information
+          {t.apply.additionalInfo}
         </h2>
 
         {additionalFields.length === 0 ? (
           <p className="mt-2.5 text-xs sm:text-sm text-slate-600">
-            No additional text details required—only upload the documents above.
+            {t.apply.noAdditionalFields}
           </p>
         ) : (
           <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -504,7 +504,7 @@ export const ServiceApplyPage: React.FC = () => {
                           : 'border-slate-300 focus:border-blue-600'
                       }`}
                     >
-                      <option value="">Select {field.label}</option>
+                      <option value="">{t.apply.selectPrefix} {field.label}</option>
                       {field.options.map((opt) => (
                         <option key={opt} value={opt}>
                           {opt}
@@ -519,7 +519,7 @@ export const ServiceApplyPage: React.FC = () => {
                         required={field.required}
                         value={value}
                         maxLength={field.type === 'tel' ? 10 : undefined}
-                        placeholder={field.placeholder ?? `Enter ${field.label}`}
+                        placeholder={field.placeholder ?? `${t.apply.enterPrefix} ${field.label}`}
                         onChange={(e) => {
                           const next =
                             field.type === 'tel'
@@ -541,7 +541,7 @@ export const ServiceApplyPage: React.FC = () => {
                           onClick={() =>
                             setShowPasswords((prev) => ({...prev, [field.id]: !prev[field.id]}))
                           }
-                          aria-label={revealed ? 'Hide password' : 'Show password'}
+                          aria-label={revealed ? t.apply.hidePassword : t.apply.showPassword}
                           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                         >
                           {revealed ? (
@@ -567,12 +567,12 @@ export const ServiceApplyPage: React.FC = () => {
       >
         <div className="flex items-center gap-2">
           <Info className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
-          <h2 className="text-xs sm:text-[13px] font-bold text-[#0B162C]">Note</h2>
+          <h2 className="text-xs sm:text-[13px] font-bold text-[#0B162C]">{t.apply.noteHeading}</h2>
         </div>
         <ul className="mt-2 space-y-1.5 pl-5 list-disc text-xs leading-relaxed text-slate-700">
-          {APPLICATION_NOTE_BULLETS.map((point, idx) => (
-            <li key={idx}>{point}</li>
-          ))}
+          <li>{t.apply.note1}</li>
+          <li>{t.apply.note2}</li>
+          <li>{t.apply.note3}</li>
         </ul>
       </section>
 
@@ -594,14 +594,14 @@ export const ServiceApplyPage: React.FC = () => {
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white py-3 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.99] transition-all whitespace-nowrap"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Back</span>
+          <span>{t.nav.back}</span>
         </Link>
 
         <button
           type="submit"
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 px-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:bg-blue-700 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
         >
-          <span>Make Payment</span>
+          <span>{t.apply.makePayment}</span>
           <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
         </button>
       </div>

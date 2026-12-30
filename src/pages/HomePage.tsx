@@ -151,7 +151,7 @@ const ServiceTileVector: React.FC<{id: CategorySlug | 'all-services'}> = ({id}) 
 };
 
 export const HomePage: React.FC = () => {
-  const {pick} = useLocalization();
+  const {t, pick} = useLocalization();
   const {serviceCategories, orders} = usePreviewState();
   const navigate = useNavigate();
 
@@ -224,7 +224,7 @@ export const HomePage: React.FC = () => {
     e.preventDefault();
     const cleaned = trackInput.trim().toUpperCase();
     if (!cleaned) {
-      setTrackFeedback('Please enter your Order ID or Service ID to track progress.');
+      setTrackFeedback(t.home.trackEmptyError);
       return;
     }
 
@@ -248,7 +248,7 @@ export const HomePage: React.FC = () => {
     }
 
     setTrackFeedback(
-      `No order found for "${cleaned}". Sign in and check your My Orders list for active Order IDs.`
+      `${t.home.trackNotFoundPrefix} "${cleaned}". ${t.home.trackNotFoundSuffix}`
     );
   };
 
@@ -258,46 +258,46 @@ export const HomePage: React.FC = () => {
     label: string;
     to: string;
   }[] = [
-    {id: 'pan-card', label: 'PAN Card', to: '/services/pan-card'},
-    {id: 'voter-id', label: 'Voter ID', to: '/services/voter-id'},
-    {id: 'gst', label: 'GST', to: '/services/gst'},
-    {id: 'passport', label: 'Passport', to: '/services/passport'},
-    {id: 'pf-epfo', label: 'PF / EPFO', to: '/services/pf-epfo'},
-    {id: 'all-services', label: 'All Services', to: '/services'},
+    {id: 'pan-card', label: t.home.tilePanCard, to: '/services/pan-card'},
+    {id: 'voter-id', label: t.home.tileVoterId, to: '/services/voter-id'},
+    {id: 'gst', label: t.home.tileGst, to: '/services/gst'},
+    {id: 'passport', label: t.home.tilePassport, to: '/services/passport'},
+    {id: 'pf-epfo', label: t.home.tilePfEpfo, to: '/services/pf-epfo'},
+    {id: 'all-services', label: t.home.tileAllServices, to: '/services'},
   ];
 
   const processSteps = [
-    {num: '1', label: 'Choose\nYour Service'},
-    {num: '2', label: 'Upload\nDocuments'},
-    {num: '3', label: 'Make\nPayment'},
-    {num: '4', label: 'Get Your\nResult'},
+    {num: '1', label: t.home.processStep1},
+    {num: '2', label: t.home.processStep2},
+    {num: '3', label: t.home.processStep3},
+    {num: '4', label: t.home.processStep4},
   ];
 
   const whyChooseCards = [
     {
-      title: 'Convenience',
-      subtitle: 'Apply from home',
+      title: t.home.why1Title,
+      subtitle: t.home.why1Sub,
       icon: Home,
       iconClass: 'text-[#1D63D8]',
       fillIcon: false,
     },
     {
-      title: 'Transparency',
-      subtitle: 'Know the charges',
+      title: t.home.why2Title,
+      subtitle: t.home.why2Sub,
       icon: ShieldCheck,
       iconClass: 'text-[#16A34A]',
       fillIcon: false,
     },
     {
-      title: 'Tracking',
-      subtitle: 'Check status easily',
+      title: t.home.why3Title,
+      subtitle: t.home.why3Sub,
       icon: Zap,
       iconClass: 'text-[#1D63D8]',
       fillIcon: true,
     },
     {
-      title: 'Support',
-      subtitle: 'Get help easily',
+      title: t.home.why4Title,
+      subtitle: t.home.why4Sub,
       icon: Headphones,
       iconClass: 'text-[#1D63D8]',
       fillIcon: false,
@@ -366,13 +366,13 @@ export const HomePage: React.FC = () => {
             {/* Left Copy & Deep Navy Pill CTA */}
             <div className="min-w-0 lg:col-span-7 space-y-3 sm:space-y-5 z-10">
               <h1 className="text-[28px] leading-[1.12] font-extrabold tracking-tight text-[#0D2554] sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
-                <span className="block">Your Essential</span>
-                <span className="block">Services</span>
-                <span className="block text-[#F5931E]">Made Simple.</span>
+                <span className="block">{t.home.heroLine1}</span>
+                <span className="block">{t.home.heroLine2}</span>
+                <span className="block text-[#F5931E]">{t.home.heroAccent}</span>
               </h1>
 
               <p className="max-w-md text-[13px] leading-snug font-medium text-[#1E3A5F] sm:text-lg sm:leading-relaxed">
-                Apply for digital services from the comfort of your home.
+                {t.home.heroSub}
               </p>
 
               <div className="pt-1 sm:pt-2">
@@ -380,7 +380,7 @@ export const HomePage: React.FC = () => {
                   to="/services"
                   className="inline-flex min-h-[44px] sm:min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#0D2554] px-5 sm:px-7 py-2.5 text-xs sm:text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(13,37,84,0.45)] hover:bg-[#163675] transition-all whitespace-nowrap"
                 >
-                  <span>Explore Services</span>
+                  <span>{t.home.primaryCta}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
@@ -409,8 +409,8 @@ export const HomePage: React.FC = () => {
 
                     {/* Confirmation copy */}
                     <p className="mt-3 sm:mt-4 text-[12px] sm:text-base font-extrabold leading-tight text-[#0D2554]">
-                      Application
-                      <span className="block">Submitted!</span>
+                      {t.home.appSubmittedLine1}
+                      <span className="block">{t.home.appSubmittedLine2}</span>
                     </p>
                   </div>
                 </div>
@@ -443,15 +443,15 @@ export const HomePage: React.FC = () => {
                 setSearchQuery(e.target.value);
                 setSearchFocused(true);
               }}
-              placeholder="Search PAN, GST, Voter ID..."
-              aria-label="Search PAN, GST, Voter ID, Passport, or PF services"
+              placeholder={t.home.searchPlaceholder}
+              aria-label={t.home.searchPlaceholder}
               className="h-10 sm:h-11 min-w-0 flex-1 bg-transparent text-sm sm:text-base text-[#0D2554] placeholder:text-[#627D98] focus:outline-none"
             />
             <button
               type="submit"
               className="inline-flex h-10 sm:h-11 shrink-0 items-center justify-center rounded-full bg-[#0D2554] px-5 sm:px-7 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#163675] transition-colors cursor-pointer"
             >
-              Search
+              {t.home.searchButton}
             </button>
           </form>
 
@@ -484,13 +484,13 @@ export const HomePage: React.FC = () => {
                 </ul>
               ) : (
                 <div className="px-4 py-3.5 text-sm text-[#486581]">
-                  No matching service for &ldquo;{searchQuery.trim()}&rdquo;.{' '}
+                  {t.home.noSearchMatch} &ldquo;{searchQuery.trim()}&rdquo;.{' '}
                   <Link
                     to="/services"
                     onMouseDown={(e) => e.preventDefault()}
                     className="font-semibold text-[#1D63D8] hover:underline"
                   >
-                    Browse all services
+                    {t.home.browseAllServices}
                   </Link>
                 </div>
               )}
@@ -503,13 +503,13 @@ export const HomePage: React.FC = () => {
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2.5 text-lg sm:text-2xl font-extrabold tracking-tight text-[#0D2554]">
               <span aria-hidden="true" className="h-5 sm:h-6 w-[3.5px] rounded-full bg-[#F5931E]" />
-              <span>Popular Services</span>
+              <span>{t.home.popularServices}</span>
             </h2>
             <Link
               to="/services"
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#1D63D8] hover:text-[#0D2554] transition-colors whitespace-nowrap"
             >
-              <span>View All</span>
+              <span>{t.home.viewAll}</span>
               <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -537,13 +537,13 @@ export const HomePage: React.FC = () => {
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2.5 text-lg sm:text-2xl font-extrabold tracking-tight text-[#0D2554]">
               <span aria-hidden="true" className="h-5 sm:h-6 w-[3.5px] rounded-full bg-[#F5931E]" />
-              <span>Simple Process. Clear Updates.</span>
+              <span>{t.home.processHeading}</span>
             </h2>
             <Link
               to="/how-it-works"
               className="hidden sm:inline-flex items-center gap-1 text-sm font-bold text-[#1D63D8] hover:text-[#0D2554] transition-colors whitespace-nowrap"
             >
-              <span>How It Works</span>
+              <span>{t.nav.howItWorks}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -575,7 +575,7 @@ export const HomePage: React.FC = () => {
         <section className="py-4 sm:py-6">
           <h2 className="flex items-center gap-2.5 text-lg sm:text-2xl font-extrabold tracking-tight text-[#0D2554]">
             <span aria-hidden="true" className="h-5 sm:h-6 w-[3.5px] rounded-full bg-[#F5931E]" />
-            <span>Why Choose Bharat Center?</span>
+            <span>{t.home.whyChooseHeading}</span>
           </h2>
 
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
@@ -614,21 +614,21 @@ export const HomePage: React.FC = () => {
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-base sm:text-xl font-extrabold tracking-tight text-white">
-                    Track Your Application
+                    {t.home.trackHeading}
                   </h2>
                   <p className="mt-0.5 text-[11px] sm:text-xs text-blue-100/85">
-                    Enter your Application ID to check the latest status.
+                    {t.home.trackSubtitle}
                   </p>
                 </div>
               </div>
 
               <form
                 onSubmit={handleTrackSubmit}
-                aria-label="Track your application by Order ID"
+                aria-label={t.home.trackHeading}
                 className="flex items-center rounded-full bg-white p-1 pl-4 shadow-sm sm:min-w-[300px] lg:min-w-[340px]"
               >
                 <label htmlFor="home-track-order-id" className="sr-only">
-                  Order ID
+                  {t.home.quickTrackPlaceholder}
                 </label>
                 <input
                   id="home-track-order-id"
@@ -638,26 +638,26 @@ export const HomePage: React.FC = () => {
                     setTrackInput(e.target.value);
                     if (trackFeedback) setTrackFeedback(null);
                   }}
-                  placeholder="Order ID"
+                  placeholder={t.home.quickTrackPlaceholder}
                   className="h-9 min-w-0 flex-1 bg-transparent font-mono text-xs sm:text-sm font-semibold text-[#0D2554] placeholder:font-sans placeholder:font-medium placeholder:text-[#64748B] focus:outline-none"
                 />
                 <button
                   type="submit"
                   className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-[#F5931E] px-5 sm:px-6 text-xs sm:text-sm font-extrabold text-[#0D2554] hover:bg-[#E48312] transition-colors cursor-pointer"
                 >
-                  Track
+                  {t.home.quickTrackButton}
                 </button>
               </form>
             </div>
 
             {/* Helper footer & link to My Orders */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px] text-blue-100/80">
-              <span>Enter the Order ID from your payment confirmation to check status.</span>
+              <span>{t.home.trackHelper}</span>
               <Link
                 to="/orders"
                 className="font-semibold text-[#FCD34D] hover:underline whitespace-nowrap"
               >
-                View My Orders →
+                {t.home.viewMyOrders}
               </Link>
             </div>
 
@@ -677,13 +677,13 @@ export const HomePage: React.FC = () => {
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2.5 text-lg sm:text-2xl font-extrabold tracking-tight text-[#0D2554]">
               <span aria-hidden="true" className="h-5 sm:h-6 w-[3.5px] rounded-full bg-[#F5931E]" />
-              <span>Frequently Asked Questions</span>
+              <span>{t.home.faqPreviewTitle}</span>
             </h2>
             <Link
               to="/faqs"
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#1D63D8] hover:text-[#0D2554] transition-colors whitespace-nowrap"
             >
-              <span>View All</span>
+              <span>{t.home.viewAll}</span>
               <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </Link>
           </div>

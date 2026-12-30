@@ -33,6 +33,7 @@ export const LanguageSwitcher: React.FC<{compact?: boolean; dark?: boolean}> = (
  * Strictly mobile-only (`md:hidden`) so desktop layouts stay completely untouched.
  */
 export const MobileBottomNav: React.FC = () => {
+  const {t} = useLocalization();
   const {unreadCount} = usePreviewState();
   const location = useLocation();
   const path = location.pathname;
@@ -44,35 +45,35 @@ export const MobileBottomNav: React.FC = () => {
   const tabs = [
     {
       to: '/',
-      label: 'Home',
+      label: t.nav.home,
       icon: Home,
       isActive: path === '/' || path === '/dashboard',
       badge: 0,
     },
     {
       to: '/services',
-      label: 'Services',
+      label: t.nav.services,
       icon: LayoutGrid,
       isActive: path.startsWith('/services'),
       badge: 0,
     },
     {
       to: '/orders',
-      label: 'Orders',
+      label: t.nav.ordersShort,
       icon: ClipboardList,
       isActive: path.startsWith('/orders') || path.startsWith('/checkout'),
       badge: 0,
     },
     {
       to: '/notifications',
-      label: 'Alerts',
+      label: t.nav.alerts,
       icon: Bell,
       isActive: path.startsWith('/notifications'),
       badge: unreadCount,
     },
     {
       to: '/settings',
-      label: 'Profile',
+      label: t.nav.profile,
       icon: User,
       isActive:
         path.startsWith('/settings') ||
@@ -183,23 +184,23 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
           {/* Center: Clean Single-Line Desktop Navigation Links */}
           <nav className="hidden lg:flex items-center gap-7" aria-label="Primary navigation">
             <NavLink to="/" end className={navLinkClass}>
-              Home
+              {t.nav.home}
             </NavLink>
             <NavLink to="/services" className={navLinkClass}>
-              Services
+              {t.nav.services}
             </NavLink>
             <Link
               to="/#track-application"
               onClick={handleTrackNavClick}
               className="text-sm font-medium text-[#334E68] hover:text-[#1D63D8] transition-colors whitespace-nowrap shrink-0 py-1.5"
             >
-              Track Application
+              {t.nav.trackApplication}
             </Link>
             <NavLink to="/faqs" className={navLinkClass}>
-              FAQs
+              {t.nav.faqs}
             </NavLink>
             <NavLink to="/how-it-works" className={navLinkClass}>
-              About Us
+              {t.nav.aboutUs}
             </NavLink>
           </nav>
 
@@ -247,7 +248,7 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
               }}
               className="hidden md:inline-flex items-center justify-center rounded-full bg-[#0D2554] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#163675] transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
             >
-              Login / Register
+              {t.nav.loginRegister}
             </Link>
 
             {/* Tablet-only Menu Toggle (md to lg) */}
@@ -272,35 +273,35 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
                 onClick={() => setTabletMenuOpen(false)}
                 className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
               >
-                Home
+                {t.nav.home}
               </Link>
               <Link
                 to="/services"
                 onClick={() => setTabletMenuOpen(false)}
                 className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
               >
-                Services
+                {t.nav.services}
               </Link>
               <Link
                 to="/#track-application"
                 onClick={handleTrackNavClick}
                 className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
               >
-                Track Application
+                {t.nav.trackApplication}
               </Link>
               <Link
                 to="/faqs"
                 onClick={() => setTabletMenuOpen(false)}
                 className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
               >
-                FAQs
+                {t.nav.faqs}
               </Link>
               <Link
                 to="/how-it-works"
                 onClick={() => setTabletMenuOpen(false)}
                 className="inline-flex min-h-[40px] items-center rounded-lg px-3 text-sm font-medium text-[#0D2554] hover:bg-[#EBF3FF] hover:text-[#1D63D8]"
               >
-                About Us
+                {t.nav.aboutUs}
               </Link>
               <Link
                 to="/dashboard"
@@ -335,9 +336,7 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
                 />
               </Link>
               <p className="text-xs leading-relaxed text-slate-300/90 max-w-xs">
-                Independent private online service-assistance platform helping citizens across India
-                apply for and track PAN Card, Voter ID, Passport, PF / EPFO, and GST services from
-                home.
+                {t.footer.description}
               </p>
               <div className="pt-1">
                 <PWAInstallButton variant="dark" />
@@ -346,16 +345,18 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
 
             {/* Column 2: Quick Links */}
             <div>
-              <h3 className="text-sm font-semibold text-white tracking-wide">Quick Links</h3>
+              <h3 className="text-sm font-semibold text-white tracking-wide">
+                {t.footer.quickLinksHeading}
+              </h3>
               <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
                 <li>
                   <Link to="/" className="hover:text-white transition-colors">
-                    Home
+                    {t.nav.home}
                   </Link>
                 </li>
                 <li>
                   <Link to="/services" className="hover:text-white transition-colors">
-                    Services
+                    {t.nav.services}
                   </Link>
                 </li>
                 <li>
@@ -364,17 +365,17 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
                     onClick={handleTrackNavClick}
                     className="hover:text-white transition-colors"
                   >
-                    Track Application
+                    {t.nav.trackApplication}
                   </Link>
                 </li>
                 <li>
                   <Link to="/faqs" className="hover:text-white transition-colors">
-                    FAQs
+                    {t.nav.faqs}
                   </Link>
                 </li>
                 <li>
                   <Link to="/how-it-works" className="hover:text-white transition-colors">
-                    About Us
+                    {t.nav.aboutUs}
                   </Link>
                 </li>
               </ul>
@@ -382,31 +383,33 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
 
             {/* Column 3: Important Links */}
             <div>
-              <h3 className="text-sm font-semibold text-white tracking-wide">Important Links</h3>
+              <h3 className="text-sm font-semibold text-white tracking-wide">
+                {t.footer.importantLinksHeading}
+              </h3>
               <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
                 <li>
                   <Link to="/dashboard" className="hover:text-white transition-colors">
-                    Customer Portal
+                    {t.nav.customerPreview}
                   </Link>
                 </li>
                 <li>
                   <Link to="/orders" className="hover:text-white transition-colors">
-                    My Orders
+                    {t.nav.myOrders}
                   </Link>
                 </li>
                 <li>
                   <Link to="/documents" className="hover:text-white transition-colors">
-                    My Documents
+                    {t.nav.myDocuments}
                   </Link>
                 </li>
                 <li>
                   <Link to="/support" className="hover:text-white transition-colors">
-                    Support Center
+                    {t.footer.supportCenter}
                   </Link>
                 </li>
                 <li>
                   <Link to="/admin" className="hover:text-white transition-colors">
-                    Owner Admin
+                    {t.nav.adminPreview}
                   </Link>
                 </li>
               </ul>
@@ -414,7 +417,9 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
 
             {/* Column 4: Contact Us */}
             <div>
-              <h3 className="text-sm font-semibold text-white tracking-wide">Contact Us</h3>
+              <h3 className="text-sm font-semibold text-white tracking-wide">
+                {t.footer.contactUsHeading}
+              </h3>
               <ul className="mt-4 space-y-3 text-sm text-slate-300">
                 <li>
                   <a
@@ -426,14 +431,14 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
                 </li>
                 <li className="text-slate-300/90">services.bharatcenter.com</li>
                 <li className="text-xs leading-relaxed text-slate-400">
-                  Online assistance across all Indian States &amp; Union Territories.
+                  {t.footer.allStatesNote}
                 </li>
                 <li className="pt-1">
                   <Link
                     to="/support"
                     className="inline-flex items-center text-sm font-semibold text-[#93C5FD] hover:text-white transition-colors"
                   >
-                    Open Support Desk →
+                    {t.footer.openSupportDesk}
                   </Link>
                 </li>
               </ul>
@@ -444,19 +449,19 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({children}) 
           <div className="mt-12 border-t border-white/15 pt-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-slate-400">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link to="/privacy-policy" className="hover:text-white transition-colors">
-                Privacy Policy
+                {t.footer.privacyPolicy}
               </Link>
               <Link to="/terms" className="hover:text-white transition-colors">
-                Terms &amp; Conditions
+                {t.footer.termsConditions}
               </Link>
               <Link to="/terms#disclaimer" className="hover:text-white transition-colors">
-                Disclaimer
+                {t.footer.disclaimer}
               </Link>
               <Link to="/refund-policy" className="hover:text-white transition-colors">
-                Refund Policy
+                {t.footer.refundPolicy}
               </Link>
             </div>
-            <p>© {new Date().getFullYear()} Bharat Center. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} {t.footer.rights}</p>
           </div>
         </div>
       </footer>

@@ -101,7 +101,7 @@ export const DocumentsVaultPage: React.FC = () => {
       <div className="fintech-card rounded-2xl divide-y divide-slate-100">
         {documents.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">
-            No saved documents in your vault yet.
+            {t.documents.emptyVault}
           </div>
         ) : (
           documents.map((doc) => (
@@ -127,7 +127,7 @@ export const DocumentsVaultPage: React.FC = () => {
                         className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#2563EB] px-2.5 text-xs font-medium text-white hover:bg-[#1D4ED8]"
                       >
                         <Check className="h-3.5 w-3.5" />
-                        Save
+                        {t.documents.save}
                       </button>
                     </div>
                   ) : (
@@ -224,7 +224,7 @@ export const NotificationsPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">{t.nav.notifications}</h1>
           <p className="mt-1 text-sm text-slate-600">
-            In-app notification history with direct links to your child service orders.
+            {t.notifications.pageSubtitle}
           </p>
         </div>
         {authUser && unreadCount > 0 && (
@@ -233,7 +233,7 @@ export const NotificationsPage: React.FC = () => {
             onClick={markAllNotificationsRead}
             className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-[#2563EB] hover:border-blue-300 hover:bg-blue-50/50 transition-colors cursor-pointer"
           >
-            Mark all as read
+            {t.notifications.markAllRead}
           </button>
         )}
       </div>
@@ -245,10 +245,10 @@ export const NotificationsPage: React.FC = () => {
           </div>
           <div className="space-y-1">
             <h2 className="text-base font-bold text-[#0F172A]">
-              Sign in to view your notifications
+              {t.notifications.guestTitle}
             </h2>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Receive real-time alerts for payment confirmations, team status updates, and completed documents.
+              {t.notifications.guestSubtitle}
             </p>
           </div>
           <Link
@@ -260,7 +260,7 @@ export const NotificationsPage: React.FC = () => {
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[#124FAD] transition-colors"
           >
             <LogIn className="h-4 w-4" aria-hidden="true" />
-            <span>Sign In / Create Account</span>
+            <span>{t.orders.signInCreateAccount}</span>
           </Link>
         </div>
       ) : notifications.length === 0 ? (
@@ -270,10 +270,10 @@ export const NotificationsPage: React.FC = () => {
           </div>
           <div className="space-y-1">
             <h2 className="text-base font-bold text-[#0F172A]">
-              You&apos;re all caught up!
+              {t.notifications.emptyTitle}
             </h2>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              No notifications yet. Updates about your orders and payments will appear here.
+              {t.notifications.emptySubtitle}
             </p>
           </div>
         </div>
@@ -294,7 +294,7 @@ export const NotificationsPage: React.FC = () => {
                 <div>
                   <p className="text-sm font-semibold text-[#0F172A]">
                     {pick(notif.title)}{' '}
-                    {!notif.read && <span className="text-xs font-semibold text-[#2563EB]">· Unread</span>}
+                    {!notif.read && <span className="text-xs font-semibold text-[#2563EB]">· {t.notifications.unreadBadge}</span>}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">{pick(notif.body)}</p>
                   <p className="mt-1.5 font-mono text-[11px] text-slate-400">{notif.timestamp}</p>
@@ -308,7 +308,7 @@ export const NotificationsPage: React.FC = () => {
                     onClick={() => markNotificationRead(notif.id)}
                     className="text-xs font-medium text-slate-600 hover:text-[#2563EB] cursor-pointer"
                   >
-                    Mark read
+                    {t.notifications.markRead}
                   </button>
                 )}
                 <Link
@@ -316,7 +316,7 @@ export const NotificationsPage: React.FC = () => {
                   onClick={() => markNotificationRead(notif.id)}
                   className="inline-flex min-h-[36px] items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-[#0F172A] hover:border-blue-300 hover:bg-blue-50/50 hover:text-[#2563EB] transition-colors whitespace-nowrap"
                 >
-                  Open Order →
+                  {t.notifications.openOrder}
                 </Link>
               </div>
             </div>
@@ -341,20 +341,20 @@ export const ProfileSettingsPage: React.FC = () => {
   } = usePreviewState();
 
   const displayName =
-    customerProfile?.fullName || authUser?.displayName || 'Guest Visitor';
+    customerProfile?.fullName || authUser?.displayName || t.settings.guestVisitor;
   const rawMobile = customerProfile?.mobile?.trim() || '';
   const displayMobile = rawMobile
     ? rawMobile.startsWith('+91')
       ? rawMobile
       : `+91 ${rawMobile}`
-    : 'Not linked yet';
+    : t.settings.notLinkedYet;
   const displayLocation =
     customerProfile?.state && customerProfile?.district
       ? `${customerProfile.state} · ${customerProfile.district}`
-      : 'Not set';
+      : t.settings.notSet;
   const displayCreated =
     customerProfile?.createdAtLabel?.split(',')[0] ||
-    (authUser ? 'Active Session' : 'Sign in to sync');
+    (authUser ? t.settings.activeSession : t.settings.signInToSync);
   const candidateEmail = customerProfile?.email || authUser?.email || '';
   const displayEmail =
     candidateEmail &&
@@ -368,7 +368,7 @@ export const ProfileSettingsPage: React.FC = () => {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">{t.settings.profileTitle}</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Manage your profile, language, notification preferences, and account deletion rights.
+          {t.settings.pageSubtitle}
         </p>
       </div>
 
@@ -376,7 +376,7 @@ export const ProfileSettingsPage: React.FC = () => {
       <div className="fintech-card rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[#0F172A]">Registered Profile</h2>
+            <h2 className="text-base font-bold text-[#0F172A]">{t.settings.registeredProfile}</h2>
             {displayEmail && (
               <p className="mt-0.5 text-xs text-slate-500">{displayEmail}</p>
             )}
@@ -388,7 +388,7 @@ export const ProfileSettingsPage: React.FC = () => {
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Logout</span>
+              <span>{t.settings.logout}</span>
             </button>
           ) : (
             <Link
@@ -397,7 +397,7 @@ export const ProfileSettingsPage: React.FC = () => {
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#1662D4] px-3.5 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors"
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Create Account / Sign In</span>
+              <span>{t.settings.createAccountSignIn}</span>
             </Link>
           )}
         </div>
@@ -407,7 +407,7 @@ export const ProfileSettingsPage: React.FC = () => {
             <dd className="mt-0.5 font-semibold text-[#0F172A]">{displayName}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Verified Mobile</dt>
+            <dt className="text-xs text-slate-500">{t.settings.verifiedMobile}</dt>
             <dd className="mt-0.5 font-mono font-semibold text-[#0F172A]">{displayMobile}</dd>
           </div>
           <div>
@@ -415,7 +415,7 @@ export const ProfileSettingsPage: React.FC = () => {
             <dd className="mt-0.5 font-semibold text-[#0F172A]">{displayLocation}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Account Created</dt>
+            <dt className="text-xs text-slate-500">{t.settings.accountCreated}</dt>
             <dd className="mt-0.5 font-mono text-slate-700">{displayCreated}</dd>
           </div>
         </dl>
@@ -426,14 +426,14 @@ export const ProfileSettingsPage: React.FC = () => {
         <div className="fintech-card rounded-2xl p-6 space-y-4">
           <h2 className="text-base font-bold text-[#0F172A]">{t.settings.languageLabel}</h2>
           <p className="text-xs text-slate-600">
-            Choose from 15 major Indian languages across the entire application.
+            {t.settings.languageHelp}
           </p>
           <LanguageSwitcher />
 
           <div className="border-t border-slate-100 pt-4 space-y-2">
             <h3 className="text-sm font-bold text-[#0F172A]">{t.settings.securityTitle}</h3>
             <p className="text-xs text-slate-600">
-              Password changes and mobile-number updates are protected with OTP verification.
+              {t.settings.securityDesc}
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <Link
@@ -460,7 +460,7 @@ export const ProfileSettingsPage: React.FC = () => {
               <p className="text-sm font-semibold text-[#0F172A]">{t.settings.inAppLabel}</p>
               <p className="text-xs text-slate-500">{t.settings.inAppDesc}</p>
             </div>
-            <span className="text-xs font-semibold text-emerald-700 whitespace-nowrap">Always On</span>
+            <span className="text-xs font-semibold text-emerald-700 whitespace-nowrap">{t.settings.alwaysOn}</span>
           </div>
 
           <label className="flex items-start justify-between gap-4 border-b border-slate-100 pb-3 cursor-pointer">
@@ -495,9 +495,9 @@ export const ProfileSettingsPage: React.FC = () => {
       {/* Clean Quick Links & App Navigation (How It Works, FAQs, Documents, Owner Admin) */}
       <div className="fintech-card rounded-2xl p-5 sm:p-6 space-y-3">
         <div>
-          <h2 className="text-base font-bold text-[#0F172A]">Workspace & Help Shortcuts</h2>
+          <h2 className="text-base font-bold text-[#0F172A]">{t.settings.shortcutsTitle}</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Quick access to guides, FAQs, your private document vault, and Owner Admin console.
+            {t.settings.shortcutsSubtitle}
           </p>
         </div>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -534,7 +534,7 @@ export const ProfileSettingsPage: React.FC = () => {
           <h2 className="text-sm font-bold text-[#0F172A]">{t.settings.accountDeletionTitle}</h2>
           <p className="mt-1">{t.settings.accountDeletionDesc}</p>
           <Link to="/privacy-policy" className="mt-2 inline-block font-semibold text-[#2563EB] hover:underline">
-            Read full Privacy & Deletion Lifecycle Policy →
+            {t.settings.readPrivacyPolicy}
           </Link>
         </div>
       </div>

@@ -47,7 +47,7 @@ export const CustomerDashboardHome: React.FC = () => {
       ]
         .filter(Boolean)
         .join(' · ')
-    : 'Sign in to track your applications and documents';
+    : t.orders.guestDashSubtitle;
 
   const allChildren = orders.flatMap((o) => o.children);
   const latestOrder = orders[0];
@@ -72,7 +72,7 @@ export const CustomerDashboardHome: React.FC = () => {
           to="/services"
           className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-5 text-sm font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 transition-all whitespace-nowrap"
         >
-          <span>Request New Service</span>
+          <span>{t.orders.requestNewService}</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
@@ -80,19 +80,19 @@ export const CustomerDashboardHome: React.FC = () => {
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="fintech-card rounded-2xl p-4">
-          <p className="text-xs text-slate-500">Active Child Services</p>
+          <p className="text-xs text-slate-500">{t.orders.kpiActive}</p>
           <p className="mt-1 font-mono text-2xl font-bold text-[#0F172A] tabular-nums">{activeCount}</p>
         </div>
         <div className="fintech-card rounded-2xl p-4">
-          <p className="text-xs text-slate-500">Completed Outputs</p>
+          <p className="text-xs text-slate-500">{t.orders.kpiCompleted}</p>
           <p className="mt-1 font-mono text-2xl font-bold text-emerald-700 tabular-nums">{completedCount}</p>
         </div>
         <div className="fintech-card rounded-2xl p-4">
-          <p className="text-xs text-slate-500">Unread Alerts</p>
+          <p className="text-xs text-slate-500">{t.orders.kpiUnreadAlerts}</p>
           <p className="mt-1 font-mono text-2xl font-bold text-[#2563EB] tabular-nums">{unreadCount}</p>
         </div>
         <div className="fintech-card rounded-2xl p-4">
-          <p className="text-xs text-slate-500">Order Basket</p>
+          <p className="text-xs text-slate-500">{t.orders.kpiBasket}</p>
           <p className="mt-1 font-mono text-2xl font-bold text-[#0F172A] tabular-nums">{basket.length}</p>
         </div>
       </div>
@@ -131,15 +131,16 @@ export const CustomerDashboardHome: React.FC = () => {
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-base font-bold text-[#0F172A]">
-                Recent Order · <span className="font-mono text-[#2563EB]">{latestOrder.id}</span>
+                {t.orders.recentOrder} · <span className="font-mono text-[#2563EB]">{latestOrder.id}</span>
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {latestOrder.children.length}{' '}
-                {latestOrder.children.length === 1 ? 'service tracked' : 'independent services tracked separately'} under one checkout
+                {latestOrder.children.length === 1 ? t.orders.serviceTrackedOne : t.orders.servicesTrackedMany}{' '}
+                {t.orders.underOneCheckout}
               </p>
             </div>
             <Link to="/orders" className="text-xs font-semibold text-[#2563EB] hover:underline whitespace-nowrap">
-              View all orders →
+              {t.orders.viewAllOrders}
             </Link>
           </div>
 
@@ -158,7 +159,7 @@ export const CustomerDashboardHome: React.FC = () => {
                     to={`/orders/${child.parentOrderId}/service/${child.id}`}
                     className="text-xs font-semibold text-[#2563EB] hover:underline whitespace-nowrap"
                   >
-                    Details →
+                    {t.orders.detailsLink}
                   </Link>
                 </div>
               </div>
@@ -172,12 +173,12 @@ export const CustomerDashboardHome: React.FC = () => {
       {/* Quick Browse Services — Compact Google Pay–Style Pill Grid with Search & Category Filters */}
       <div className="fintech-card rounded-2xl p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[#0F172A]">Quick Start a Service</h2>
+          <h2 className="text-base font-bold text-[#0F172A]">{t.home.popularServices}</h2>
           <Link
             to="/services"
             className="text-xs font-semibold text-[#2563EB] hover:underline whitespace-nowrap"
           >
-            All services →
+            {t.home.viewAll} →
           </Link>
         </div>
         <ServicePillGrid compact />
@@ -374,11 +375,21 @@ const OrderOutlineTileIcon: React.FC<{
 const PaymentStatusBadge: React.FC<{
   paymentStatus: MockParentOrder['paymentStatus'] | string;
 }> = ({paymentStatus}) => {
+  const {t} = useLocalization();
+  const label =
+    paymentStatus === 'Verified Paid'
+      ? t.orders.verifiedPaidLabel
+      : paymentStatus === 'Paid'
+      ? t.orders.paidLabel
+      : paymentStatus === 'Payment Pending'
+      ? t.orders.paymentPendingLabel
+      : paymentStatus;
+
   if (paymentStatus === 'Paid' || paymentStatus === 'Verified Paid') {
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-[#E6F7EE] px-2 py-0.5 text-[11px] font-semibold text-[#15803D] whitespace-nowrap">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 fill-[#16A34A] text-white" aria-hidden="true" />
-        <span>{paymentStatus}</span>
+        <span>{label}</span>
       </span>
     );
   }
@@ -386,14 +397,14 @@ const PaymentStatusBadge: React.FC<{
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 whitespace-nowrap">
         <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>{paymentStatus}</span>
+        <span>{label}</span>
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 whitespace-nowrap">
       <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{paymentStatus}</span>
+      <span>{label}</span>
     </span>
   );
 };
@@ -485,7 +496,7 @@ export const OrdersListPage: React.FC = () => {
       {id: 'pending', label: t.orders.tabPending, count: orderStats.pending, showCountInParens: true},
       {id: 'processing', label: t.orders.tabProcessing, count: orderStats.processing, showCountInParens: true},
       {id: 'completed', label: t.orders.tabCompleted, count: orderStats.completed, showCountInParens: true},
-      {id: 'rejected', label: 'Cancelled', count: orderStats.rejected, showCountInParens: true},
+      {id: 'rejected', label: t.orders.tabRejected, count: orderStats.rejected, showCountInParens: true},
     ],
     [orderStats, t.orders]
   );
@@ -749,10 +760,10 @@ export const OrdersListPage: React.FC = () => {
             </div>
             <div className="space-y-1">
               <h2 className="text-base font-bold text-[#0D2554]">
-                Sign in to view and track your orders
+                {t.orders.guestTitle}
               </h2>
               <p className="text-xs text-[#486581] max-w-sm mx-auto">
-                Access your submitted applications, live status updates, payment receipts, and completed documents in one place.
+                {t.orders.guestSubtitle}
               </p>
             </div>
             <Link
@@ -764,7 +775,7 @@ export const OrdersListPage: React.FC = () => {
               className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[#124FAD] transition-colors"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Sign In / Create Account</span>
+              <span>{t.orders.signInCreateAccount}</span>
             </Link>
           </div>
         ) : isLoading ? (
@@ -794,7 +805,7 @@ export const OrdersListPage: React.FC = () => {
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
               <AlertCircle className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h2 className="text-sm font-bold text-[#0D2554]">Unable to Load Orders</h2>
+            <h2 className="text-sm font-bold text-[#0D2554]">{t.orders.unableToLoadTitle}</h2>
             <p className="text-xs text-[#486581] max-w-sm mx-auto">{loadError}</p>
             <button
               type="button"
@@ -802,7 +813,7 @@ export const OrdersListPage: React.FC = () => {
               className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#1662D4] px-4 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Retry</span>
+              <span>{t.orders.retry}</span>
             </button>
           </div>
         ) : orders.length === 0 ? (
@@ -811,16 +822,16 @@ export const OrdersListPage: React.FC = () => {
               <Package className="h-6 w-6" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-base font-bold text-[#0D2554]">No Orders Yet</h2>
+              <h2 className="text-base font-bold text-[#0D2554]">{t.orders.emptyTitle}</h2>
               <p className="text-xs text-[#486581] max-w-sm mx-auto">
-                No orders yet. Explore services to place your first order!
+                {t.orders.emptyMessage}
               </p>
             </div>
             <Link
               to="/services"
               className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-xs sm:text-sm font-semibold text-white hover:bg-[#124FAD] transition-colors"
             >
-              <span>Browse Services</span>
+              <span>{t.orders.browseServices}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -830,7 +841,7 @@ export const OrdersListPage: React.FC = () => {
               <ListFilter className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#0D2554]">No Matching Orders</h2>
+              <h2 className="text-sm font-bold text-[#0D2554]">{t.orders.noMatchingTitle}</h2>
               <p className="mt-0.5 text-xs text-[#486581]">{t.orders.emptyFiltered}</p>
             </div>
             <button
@@ -897,7 +908,7 @@ export const OrdersListPage: React.FC = () => {
                               to={`/orders/${parent.id}`}
                               className="inline-flex items-center gap-1 text-xs font-semibold text-[#1662D4] hover:text-[#0D2554] hover:underline whitespace-nowrap"
                             >
-                              <span>View Details</span>
+                              <span>{t.orders.viewParentDetail}</span>
                               <ArrowRight className="h-3 w-3" aria-hidden="true" />
                             </Link>
                           </div>
@@ -912,7 +923,7 @@ export const OrdersListPage: React.FC = () => {
                               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                             </span>
                             <span className="mt-1 text-[11px] sm:text-xs font-bold text-[#15803D]">
-                              Completed
+                              {t.orders.completedBadge}
                             </span>
                           </div>
                         ) : (
@@ -921,10 +932,10 @@ export const OrdersListPage: React.FC = () => {
                               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                             </span>
                             <span className="mt-1 text-[11px] font-bold text-[#1662D4]">
-                              In Progress
+                              {t.orders.inProgressBadge}
                             </span>
                             <span className="font-mono text-[10px] font-semibold text-[#475569] tabular-nums">
-                              {parent.completedChildCount}/{parent.totalChildCount} Done
+                              {parent.completedChildCount}/{parent.totalChildCount} {t.orders.doneSuffix}
                             </span>
                           </div>
                         )}
@@ -1023,15 +1034,15 @@ export const OrdersListPage: React.FC = () => {
         className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE6F3] bg-white px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_1px_4px_rgba(16,42,67,0.04)]"
       >
         <p className="text-xs sm:text-[13px] text-[#475569] min-w-0">
-          <strong className="font-bold text-[#0D2554]">Need Help?</strong>{' '}
-          <span>Contact our support team</span>
+          <strong className="font-bold text-[#0D2554]">{t.orders.needHelp}</strong>{' '}
+          <span>{t.orders.contactSupportTeam}</span>
         </p>
 
         <Link
           to="/support"
           className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-[#CBD9EC] bg-white px-3 text-xs font-semibold text-[#0D2554] hover:border-[#1662D4] hover:text-[#1662D4] transition-colors whitespace-nowrap"
         >
-          Contact Us
+          {t.orders.contactUs}
         </Link>
       </section>
     </div>
@@ -1047,9 +1058,9 @@ export const ParentOrderDetailPage: React.FC = () => {
   if (!parent) {
     return (
       <div className="fintech-card rounded-2xl p-8 text-center">
-        <p className="text-base font-semibold text-[#0F172A]">Order not found</p>
+        <p className="text-base font-semibold text-[#0F172A]">{t.orders.orderNotFound}</p>
         <Link to="/orders" className="mt-4 inline-block text-sm font-semibold text-[#2563EB] hover:underline">
-          ← Back to My Orders
+          {t.orders.backToMyOrders}
         </Link>
       </div>
     );
@@ -1059,7 +1070,7 @@ export const ParentOrderDetailPage: React.FC = () => {
     <div className="space-y-6">
       <Link to="/orders" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#2563EB] transition-colors">
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Back to {t.orders.pageTitle}</span>
+        <span>{t.orders.backTo} {t.orders.pageTitle}</span>
       </Link>
 
       <div className="fintech-card rounded-2xl p-6 space-y-4">
@@ -1068,7 +1079,7 @@ export const ParentOrderDetailPage: React.FC = () => {
             <p className="text-xs text-slate-500">{t.orders.parentOrder}</p>
             <h1 className="font-mono text-2xl font-bold text-[#0F172A]">{parent.id}</h1>
             <p className="mt-1 text-xs text-slate-500">
-              Placed on {parent.createdAt} · {parent.customerDistrict}, {parent.customerState}
+              {t.orders.placedOn} {parent.createdAt} · {parent.customerDistrict}, {parent.customerState}
             </p>
           </div>
           <div className="text-left sm:text-right">
@@ -1076,7 +1087,9 @@ export const ParentOrderDetailPage: React.FC = () => {
             <p className="font-mono text-2xl font-bold text-[#2563EB] tabular-nums">
               ₹{parent.totalSnapshotInr}
             </p>
-            <p className="text-xs font-semibold text-emerald-700 mt-0.5">{parent.paymentStatus}</p>
+            <div className="mt-1 flex sm:justify-end">
+              <PaymentStatusBadge paymentStatus={parent.paymentStatus} />
+            </div>
           </div>
         </div>
 
@@ -1084,12 +1097,12 @@ export const ParentOrderDetailPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <Receipt className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
             <span>
-              Receipt Ref: <strong className="font-mono text-[#0F172A]">{parent.receiptRef}</strong> ·{' '}
+              {t.orders.receiptRef} <strong className="font-mono text-[#0F172A]">{parent.receiptRef}</strong> ·{' '}
               {parent.paymentProvider} Ref:{' '}
               <strong className="font-mono text-[#0F172A]">{parent.paymentReference}</strong>
             </span>
           </div>
-          <span className="text-slate-500">Immutable fee snapshot</span>
+          <span className="text-slate-500">{t.orders.immutableSnapshot}</span>
         </div>
       </div>
 
@@ -1142,9 +1155,9 @@ export const ChildOrderDetailPage: React.FC = () => {
   if (!parent || !child) {
     return (
       <div className="fintech-card rounded-2xl p-8 text-center">
-        <p className="text-base font-semibold text-[#0F172A]">Child service order not found</p>
+        <p className="text-base font-semibold text-[#0F172A]">{t.orders.childOrderNotFound}</p>
         <Link to="/orders" className="mt-4 inline-block text-sm font-semibold text-[#2563EB] hover:underline">
-          ← Back to My Orders
+          {t.orders.backToMyOrders}
         </Link>
       </div>
     );
@@ -1159,10 +1172,10 @@ export const ChildOrderDetailPage: React.FC = () => {
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>
-            Back to Parent Order <strong className="font-mono">{parent.id}</strong>
+            {t.orders.backToParentOrder} <strong className="font-mono">{parent.id}</strong>
           </span>
         </Link>
-        <span className="font-mono">Fee Snapshot: ₹{child.feeSnapshotInr}</span>
+        <span className="font-mono">{t.orders.feeSnapshot} ₹{child.feeSnapshotInr}</span>
       </div>
 
       {/* Main Header & Five-Step Horizontal Tracker */}
@@ -1196,7 +1209,7 @@ export const ChildOrderDetailPage: React.FC = () => {
               to="/documents"
               className="inline-flex min-h-[42px] items-center rounded-xl bg-[#0F172A] px-4 text-xs font-semibold text-white hover:bg-[#2563EB] transition-colors"
             >
-              Upload Requested Document →
+              {t.orders.uploadRequestedDoc}
             </Link>
           </div>
         </div>
@@ -1231,7 +1244,7 @@ export const ChildOrderDetailPage: React.FC = () => {
           </div>
           {downloadNotice && (
             <p className="text-xs text-emerald-900 border-t border-emerald-200 pt-2.5">
-              Preparing your private authorized download link for <span className="font-mono">{child.finalOutputName}</span>.
+              {t.orders.preparingDownload} <span className="font-mono">{child.finalOutputName}</span>.
             </p>
           )}
         </div>

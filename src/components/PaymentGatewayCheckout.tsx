@@ -88,7 +88,7 @@ function sanitizeContactForRazorpay(raw?: string | null): string {
 
 export const PaymentGatewayCheckout: React.FC = () => {
   const navigate = useNavigate();
-  const {pick} = useLocalization();
+  const {t, pick} = useLocalization();
   const {
     authUser,
     customerProfile,
@@ -134,7 +134,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
     ? pick(liveDraft.service.title)
     : checkoutItems.length === 1
       ? pick(checkoutItems[0].title)
-      : `${checkoutItems.length} Services Selected`;
+      : `${checkoutItems.length} ${t.checkout.servicesSelectedSuffix}`;
 
   const resolvedCustomerName =
     customerProfile?.fullName?.trim() || authUser?.displayName?.trim() || '';
@@ -179,14 +179,12 @@ export const PaymentGatewayCheckout: React.FC = () => {
     setToastMessage(null);
 
     if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
-      showErrorToast('Invalid order amount. Please re-select your service and try again.');
+      showErrorToast(t.checkout.errInvalidAmount);
       return;
     }
 
     if (typeof window.Razorpay !== 'function') {
-      showErrorToast(
-        'Razorpay Checkout could not load. Please check your internet connection or disable ad-blockers and try again.'
-      );
+      showErrorToast(t.checkout.errSdkLoad);
       return;
     }
 
@@ -225,9 +223,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
         !createData?.keyId ||
         !createData?.amount
       ) {
-        const message =
-          createData?.error ||
-          'Payment service is temporarily unavailable. Your uploaded documents are safe — please try again shortly.';
+        const message = createData?.error || t.checkout.errUnavailable;
         showErrorToast(message);
         setIsCreatingOrder(false);
         return;
@@ -257,9 +253,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
           confirm_close: true,
           ondismiss: () => {
             setIsCreatingOrder(false);
-            showErrorToast(
-              'Payment was cancelled. Your uploaded documents and form details are saved — click Pay to retry anytime.'
-            );
+            showErrorToast(t.checkout.errCancelled);
           },
         },
         handler: async (response) => {
@@ -284,10 +278,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
 
             if (!verifyRes.ok || !verifyData.verified) {
               setStage('gateway');
-              showErrorToast(
-                verifyData.error ||
-                  'Payment signature verification failed. Your uploaded documents are safe — please contact support if money was debited.'
-              );
+              showErrorToast(verifyData.error || t.checkout.errVerifyFailed);
               return;
             }
 
@@ -307,9 +298,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
             setStage('success');
           } catch {
             setStage('gateway');
-            showErrorToast(
-              'Unable to verify payment right now. Your uploaded documents are safe — please contact support if money was debited.'
-            );
+            showErrorToast(t.checkout.errVerifyNetwork);
           }
         },
       });
@@ -317,9 +306,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
       rzp.on('payment.failed', (failureResponse) => {
         setIsCreatingOrder(false);
         setStage('gateway');
-        const desc =
-          failureResponse?.error?.description ||
-          'Payment failed. Your uploaded documents and application details are safe — please try again.';
+        const desc = failureResponse?.error?.description || t.checkout.errPaymentFailed;
         showErrorToast(desc);
       });
 
@@ -327,9 +314,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
       rzp.open();
     } catch {
       setIsCreatingOrder(false);
-      showErrorToast(
-        'Could not start payment. Please check your connection and try again — your uploaded documents remain saved.'
-      );
+      showErrorToast(t.checkout.errStartFailed);
     }
   };
 
@@ -343,16 +328,17 @@ export const PaymentGatewayCheckout: React.FC = () => {
           </div>
           <div className="space-y-1.5">
             <h1 className="text-xl font-extrabold tracking-tight text-[#0D2554]">
-              Verifying Payment...
+              {t.checkout.verifyingTitle}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600">
-              Confirming <strong className="font-mono text-[#0D2554]">₹{totalAmount}</strong>{' '}
-              payment securely via <strong className="text-[#0D2554]">Razorpay</strong>
+              {t.checkout.verifyingConfirm}{' '}
+              <strong className="font-mono text-[#0D2554]">₹{totalAmount}</strong>{' '}
+              {t.checkout.verifyingVia} <strong className="text-[#0D2554]">Razorpay</strong>
             </p>
           </div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-[11px] font-medium text-slate-600">
             <Lock className="h-3.5 w-3.5 text-[#1662D4]" aria-hidden="true" />
-            <span>256-bit encrypted signature verification</span>
+            <span>{t.checkout.encryptedNote}</span>
           </div>
         </div>
       </div>
@@ -383,10 +369,10 @@ export const PaymentGatewayCheckout: React.FC = () => {
 
             <div className="space-y-1.5">
               <h1 className="text-2xl font-extrabold tracking-tight text-[#0D2554]">
-                Payment Successful!
+                {t.checkout.successTitle}
               </h1>
               <p className="mx-auto max-w-md text-xs sm:text-[13.5px] leading-relaxed font-medium text-slate-700">
-                Thank you for trusting Bharat Center! Your application will be processed as soon as possible.
+                {t.checkout.successThanks}
               </p>
             </div>
           </div>
@@ -397,50 +383,50 @@ export const PaymentGatewayCheckout: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Receipt className="h-4 w-4 text-[#1662D4]" aria-hidden="true" />
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Payment Receipt
+                  {t.checkout.paymentReceipt}
                 </span>
               </div>
               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{completedOrder.paymentStatus}</span>
+                <span>{t.orders.paidLabel}</span>
               </span>
             </div>
 
             <dl className="space-y-2 text-xs sm:text-[13px]">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-500">Order ID</dt>
+                <dt className="text-slate-500">{t.checkout.orderId}</dt>
                 <dd className="font-mono font-extrabold text-[#1662D4]">{completedOrder.id}</dd>
               </div>
               {completedOrder.razorpayPaymentId && (
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-slate-500">Payment ID</dt>
+                  <dt className="text-slate-500">{t.checkout.paymentId}</dt>
                   <dd className="font-mono text-[12px] font-semibold text-slate-800 break-all text-right">
                     {completedOrder.razorpayPaymentId}
                   </dd>
                 </div>
               )}
               <div className="flex items-start justify-between gap-3">
-                <dt className="text-slate-500 shrink-0">Service Name</dt>
+                <dt className="text-slate-500 shrink-0">{t.checkout.serviceName}</dt>
                 <dd className="font-semibold text-[#0D2554] text-right">{receiptServiceName}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-500">Amount Paid</dt>
+                <dt className="text-slate-500">{t.checkout.amountPaid}</dt>
                 <dd className="font-mono font-extrabold text-[#0D2554] tabular-nums">
                   ₹{completedOrder.totalSnapshotInr}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-500">Payment Mode</dt>
+                <dt className="text-slate-500">{t.checkout.paymentMode}</dt>
                 <dd className="font-semibold text-slate-800 text-right">
                   {completedOrder.paymentProvider}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-500">Status</dt>
-                <dd className="font-semibold text-emerald-700">{completedOrder.paymentStatus}</dd>
+                <dt className="text-slate-500">{t.checkout.statusLabel}</dt>
+                <dd className="font-semibold text-emerald-700">{t.orders.paidLabel}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-500">Date &amp; Time</dt>
+                <dt className="text-slate-500">{t.checkout.dateTime}</dt>
                 <dd className="font-mono text-[11.5px] font-medium text-slate-700">
                   {completedOrder.createdAt}
                 </dd>
@@ -455,7 +441,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
               onClick={() => navigate('/orders')}
               className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-4 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:bg-[#124FAD] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span>Track Order in My Orders</span>
+              <span>{t.checkout.trackInMyOrders}</span>
               <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
             <button
@@ -464,7 +450,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
               className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-[#0D2554] hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Back to Home</span>
+              <span>{t.checkout.backToHome}</span>
             </button>
           </div>
         </div>
@@ -481,16 +467,16 @@ export const PaymentGatewayCheckout: React.FC = () => {
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-[#0D2554]">No Service Selected for Payment</h1>
+            <h1 className="text-lg font-bold text-[#0D2554]">{t.checkout.emptyTitle}</h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-600">
-              Select a service from our Services Catalogue to fill your application and pay securely.
+              {t.checkout.emptySubtitle}
             </p>
           </div>
           <Link
             to="/services"
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-sm font-semibold text-white hover:bg-[#124FAD] transition-colors"
           >
-            <span>Browse Services</span>
+            <span>{t.checkout.browseServices}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
@@ -509,29 +495,29 @@ export const PaymentGatewayCheckout: React.FC = () => {
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#1662D4] transition-colors cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back</span>
+          <span>{t.checkout.back}</span>
         </button>
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
           <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>100% Secure Payment</span>
+          <span>{t.checkout.securePayment}</span>
         </span>
       </div>
 
       {/* 1. Top Compact Order Bar */}
       <section
-        aria-label="Order summary"
+        aria-label={t.checkout.orderSummary}
         className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Order Summary
+              {t.checkout.orderSummary}
             </p>
             <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0D2554] leading-snug">
               {primaryServiceName}
             </h1>
             <p className="text-xs text-slate-600">
-              Applicant Mobile:{' '}
+              {t.checkout.applicantMobile}{' '}
               <strong className="font-mono font-semibold text-[#0D2554]">
                 {resolvedApplicantMobile}
               </strong>
@@ -539,7 +525,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
           </div>
 
           <div className="text-right shrink-0 pl-2 border-l border-slate-100">
-            <p className="text-[11px] font-medium text-slate-500">Total Payable</p>
+            <p className="text-[11px] font-medium text-slate-500">{t.checkout.totalPayable}</p>
             <p className="mt-0.5 font-mono text-2xl sm:text-[26px] font-extrabold text-[#1662D4] tabular-nums leading-none">
               ₹{totalAmount}
             </p>
@@ -552,8 +538,9 @@ export const PaymentGatewayCheckout: React.FC = () => {
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
             <span>
               {pendingApplicationDraft.uploadedDocuments.length}{' '}
-              {pendingApplicationDraft.uploadedDocuments.length === 1 ? 'document' : 'documents'}{' '}
-              attached and ready for submission after payment.
+              {pendingApplicationDraft.uploadedDocuments.length === 1
+                ? t.checkout.docsAttachedOne
+                : t.checkout.docsAttachedMany}
             </span>
           </div>
         )}
@@ -574,7 +561,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => removeFromBasket(item.id)}
-                    aria-label={`Remove ${pick(item.title)}`}
+                    aria-label={`${t.apply.removeLabel} ${pick(item.title)}`}
                     className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600 transition-colors cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -588,38 +575,38 @@ export const PaymentGatewayCheckout: React.FC = () => {
 
       {/* 2. Razorpay Supported Payment Methods Summary Card */}
       <section
-        aria-label="Razorpay payment options"
+        aria-label={t.checkout.payWithRazorpay}
         className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-4"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-[#0D2554]">Pay Securely with Razorpay</h2>
+            <h2 className="text-sm font-bold text-[#0D2554]">{t.checkout.payWithRazorpay}</h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Choose UPI, Card, Netbanking, or Wallet in the secure Razorpay checkout window.
+              {t.checkout.razorpaySubtitle}
             </p>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#1662D4] border border-blue-200/70">
             <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-            <span>Verified</span>
+            <span>{t.checkout.verified}</span>
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
             <Smartphone className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
-            <span className="text-[11px] font-semibold text-[#0D2554]">UPI / QR</span>
+            <span className="text-[11px] font-semibold text-[#0D2554]">{t.checkout.upiQr}</span>
           </div>
           <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
             <CreditCard className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
-            <span className="text-[11px] font-semibold text-[#0D2554]">Cards</span>
+            <span className="text-[11px] font-semibold text-[#0D2554]">{t.checkout.cards}</span>
           </div>
           <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
             <Landmark className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
-            <span className="text-[11px] font-semibold text-[#0D2554]">Netbanking</span>
+            <span className="text-[11px] font-semibold text-[#0D2554]">{t.checkout.netbanking}</span>
           </div>
           <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
             <Wallet className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
-            <span className="text-[11px] font-semibold text-[#0D2554]">Wallets</span>
+            <span className="text-[11px] font-semibold text-[#0D2554]">{t.checkout.wallets}</span>
           </div>
         </div>
 
@@ -627,17 +614,20 @@ export const PaymentGatewayCheckout: React.FC = () => {
           <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-2.5 text-[11.5px] text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
             {resolvedCustomerName && (
               <span>
-                Name: <strong className="text-[#0D2554]">{resolvedCustomerName}</strong>
+                {t.checkout.labelName}{' '}
+                <strong className="text-[#0D2554]">{resolvedCustomerName}</strong>
               </span>
             )}
             {resolvedCustomerEmail && (
               <span>
-                Email: <strong className="text-[#0D2554]">{resolvedCustomerEmail}</strong>
+                {t.checkout.labelEmail}{' '}
+                <strong className="text-[#0D2554]">{resolvedCustomerEmail}</strong>
               </span>
             )}
             {prefillContact && (
               <span>
-                Phone: <strong className="font-mono text-[#0D2554]">{prefillContact}</strong>
+                {t.checkout.labelPhone}{' '}
+                <strong className="font-mono text-[#0D2554]">{prefillContact}</strong>
               </span>
             )}
           </div>
@@ -665,12 +655,14 @@ export const PaymentGatewayCheckout: React.FC = () => {
         {isCreatingOrder ? (
           <>
             <Loader2 className="h-4.5 w-4.5 shrink-0 animate-spin" aria-hidden="true" />
-            <span>Opening Razorpay Checkout...</span>
+            <span>{t.checkout.openingCheckout}</span>
           </>
         ) : (
           <>
             <ShieldCheck className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-            <span>Pay ₹{totalAmount} Securely →</span>
+            <span>
+              {t.checkout.payPrefix} ₹{totalAmount} {t.checkout.paySuffix}
+            </span>
           </>
         )}
       </button>
