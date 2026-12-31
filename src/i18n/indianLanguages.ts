@@ -7,6 +7,8 @@ import {SUPPLEMENT_A} from './locales/supplementA';
 import {SUPPLEMENT_B} from './locales/supplementB';
 import {FAQS_A} from './locales/faqsA';
 import {FAQS_B} from './locales/faqsB';
+import {RESET_PASSWORD_A} from './locales/resetPasswordA';
+import {RESET_PASSWORD_B} from './locales/resetPasswordB';
 
 export type Locale =
   | 'en'
@@ -90,6 +92,11 @@ const FAQ_SUPPLEMENTS: Partial<Record<Locale, DeepPartial<TranslationSchema>>> =
   ...FAQS_B,
 };
 
+const RESET_PASSWORD_SUPPLEMENTS: Partial<Record<Locale, DeepPartial<TranslationSchema>>> = {
+  ...RESET_PASSWORD_A,
+  ...RESET_PASSWORD_B,
+};
+
 /**
  * Combined regional translations across all 13 additional Indian languages.
  * Deep-merged onto English defaults inside LocalizationContext so zero keys break.
@@ -99,9 +106,10 @@ export const LANGUAGE_OVERRIDES: Partial<Record<Locale, DeepPartial<TranslationS
     Object.entries(BASE_LOCALES).map(([code, override]) => {
       const loc = code as Locale;
       const withSupp = override ? mergeLocaleOverride(override, SUPPLEMENTS[loc]) : override;
+      const withFaqs = withSupp ? mergeLocaleOverride(withSupp, FAQ_SUPPLEMENTS[loc]) : withSupp;
       return [
         code,
-        withSupp ? mergeLocaleOverride(withSupp, FAQ_SUPPLEMENTS[loc]) : withSupp,
+        withFaqs ? mergeLocaleOverride(withFaqs, RESET_PASSWORD_SUPPLEMENTS[loc]) : withFaqs,
       ];
     })
   ) as Partial<Record<Locale, DeepPartial<TranslationSchema>>>;

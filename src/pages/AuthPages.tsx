@@ -7,7 +7,7 @@ import {
   signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
-import {AlertCircle, CheckCircle2, Info, Loader2, Lock, ShieldCheck} from 'lucide-react';
+import {AlertCircle, CheckCircle2, Eye, EyeOff, Info, Loader2, Lock, ShieldCheck} from 'lucide-react';
 import {auth} from '../firebase';
 import {INDIAN_STATES_AND_UTS} from '../data/indianStates';
 import {useLocalization} from '../i18n/LocalizationContext';
@@ -83,12 +83,21 @@ const GoogleGIcon: React.FC = () => (
 const OrDividerAndGoogleButton: React.FC<{
   loading: boolean;
   onClick: () => void;
-}> = ({loading, onClick}) => (
+  orLabel?: string;
+  continueLabel?: string;
+  loadingLabel?: string;
+}> = ({
+  loading,
+  onClick,
+  orLabel = 'OR',
+  continueLabel = 'Continue with Google',
+  loadingLabel = 'Signing in with Google...',
+}) => (
   <div className="space-y-4">
-    <div className="relative flex items-center" role="separator" aria-label="or">
+    <div className="relative flex items-center" role="separator" aria-label={orLabel}>
       <div className="flex-grow border-t border-slate-200" />
       <span className="mx-3 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-400">
-        OR
+        {orLabel}
       </span>
       <div className="flex-grow border-t border-slate-200" />
     </div>
@@ -102,12 +111,12 @@ const OrDividerAndGoogleButton: React.FC<{
       {loading ? (
         <>
           <Loader2 className="h-4 w-4 animate-spin text-slate-500" aria-hidden="true" />
-          <span>Signing in with Google...</span>
+          <span>{loadingLabel}</span>
         </>
       ) : (
         <>
           <GoogleGIcon />
-          <span>Continue with Google</span>
+          <span>{continueLabel}</span>
         </>
       )}
     </button>
@@ -742,62 +751,370 @@ export const OtpVerifyPage: React.FC = () => {
 };
 
 export const ForgotPasswordPage: React.FC = () => {
+  const {t} = useLocalization();
+  const {googleLoading, handleContinueWithGoogle} = useGoogleAuthFlow();
+
+  const [step, setStep] = useState<'phone' | 'verify' | 'success'>('phone');
   const [mobile, setMobile] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
+
+  const requestResetOtp = async (isResend: boolean) => {
+    const cleanPhone = mobile.trim();
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setError(t.resetPassword.errInvalidMobile);
+      return;
+    }
+
+    setError('');
+    if (isResend) {
+      setResending(true);
+    } else {
+      setSubmitting(true);
+    }
+
+    try {
+      const response = await fetch('/api/send-reset-otp', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({phone: cleanPhone}),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        retryAfterSeconds?: number;
+      };
+
+      if (!response.ok || !data.success) {
+        if (response.status === 429 && typeof data.retryAfterSeconds === 'number') {
+          setCooldown(data.retryAfterSeconds);
+        }
+        setError(data.error || t.resetPassword.errGenericSend);
+        return;
+      }
+
+      setCooldown(60);
+      setOtp('');
+      setStep('verify');
+    } catch {
+      setError(t.resetPassword.errGenericSend);
+    } finally {
+      setSubmitting(false);
+      setResending(false);
+    }
+  };
+
+  const handleSendOtpSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void requestResetOtp(false);
+  };
+
+  const handleVerifyAndReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPhone = mobile.trim();
+    const cleanOtp = otp.trim();
+
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setError(t.resetPassword.errInvalidMobile);
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setError(t.resetPassword.errInvalidOtp);
+      return;
+    }
+    if (newPassword.length < 8) {
+      setError(t.resetPassword.errPasswordShort);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError(t.resetPassword.errPasswordMismatch);
+      return;
+    }
+
+    setError('');
+    setSubmitting(true);
+    try {
+      const response = await fetch('/api/verify-reset-otp', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          phone: cleanPhone,
+          otp: cleanOtp,
+          newPassword,
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+      };
+
+      if (!response.ok || !data.success) {
+        setError(data.error || t.resetPassword.errGenericVerify);
+        return;
+      }
+
+      setNewPassword('');
+      setConfirmPassword('');
+      setOtp('');
+      setStep('success');
+    } catch {
+      setError(t.resetPassword.errGenericVerify);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
       <div className="fintech-card rounded-2xl p-6 sm:p-8 space-y-5">
         <div>
-          <h1 className="text-2xl font-bold text-[#0F172A]">Reset Password</h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Password resets require server-side OTP verification to your registered mobile number.
-          </p>
+          <h1 className="text-2xl font-bold text-[#0F172A]">{t.resetPassword.title}</h1>
+          <p className="mt-1.5 text-sm text-slate-600">{t.resetPassword.subtitle}</p>
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSubmitted(true);
-          }}
-          className="space-y-4"
-        >
-          <div>
-            <label htmlFor="fp-mobile" className="block text-sm font-medium text-slate-800 mb-1">
-              Registered 10-Digit Mobile Number
-            </label>
-            <input
-              id="fp-mobile"
-              type="tel"
-              inputMode="numeric"
-              maxLength={10}
-              required
-              value={mobile}
-              onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
-              placeholder="9876543210"
-              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
-            />
-          </div>
-          <button
-            type="submit"
-            className="inline-flex min-h-[46px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-4 text-sm font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 transition-all"
-          >
-            Send Reset OTP
-          </button>
-        </form>
+        {step === 'phone' && (
+          <form onSubmit={handleSendOtpSubmit} className="space-y-4" noValidate>
+            <div>
+              <label htmlFor="fp-mobile" className="block text-sm font-medium text-slate-800 mb-1">
+                {t.resetPassword.mobileLabel}
+              </label>
+              <div className="flex" dir="ltr">
+                <span className="inline-flex items-center rounded-l-xl border border-r-0 border-slate-300 bg-slate-100 px-3 font-mono text-sm text-slate-600">
+                  +91
+                </span>
+                <input
+                  id="fp-mobile"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  required
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))}
+                  placeholder="9876543210"
+                  className="h-11 w-full rounded-r-xl border border-slate-300 bg-white px-3 font-mono text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                />
+              </div>
+            </div>
 
-        {submitted && (
-          <div className="flex items-start gap-2 rounded-xl border border-blue-200/70 bg-blue-50/70 p-3 text-xs text-slate-700">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" aria-hidden="true" />
-            <span>
-              If this mobile number is registered with Bharat Center, a 6-digit password reset OTP will arrive shortly.
-            </span>
+            {error && (
+              <p role="alert" className="flex items-start gap-1.5 text-xs font-medium text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting || googleLoading}
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-4 text-sm font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 disabled:opacity-60 transition-all cursor-pointer"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>{t.resetPassword.sendingOtp}</span>
+                </>
+              ) : (
+                <span>{t.resetPassword.sendOtpButton}</span>
+              )}
+            </button>
+          </form>
+        )}
+
+        {step === 'verify' && (
+          <form onSubmit={handleVerifyAndReset} className="space-y-4" noValidate>
+            <div className="flex items-start gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/75 p-3 text-xs text-slate-700">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" aria-hidden="true" />
+              <div className="space-y-1">
+                <p>
+                  {t.resetPassword.otpSentBanner}{' '}
+                  <span className="font-mono font-semibold text-[#0F172A]" dir="ltr">
+                    +91 {mobile}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('phone');
+                    setError('');
+                    setOtp('');
+                  }}
+                  className="font-semibold text-[#2563EB] hover:underline cursor-pointer"
+                >
+                  {t.resetPassword.changeNumber}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="fp-otp" className="block text-sm font-medium text-slate-800 mb-1">
+                {t.resetPassword.otpLabel}
+              </label>
+              <input
+                id="fp-otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                required
+                dir="ltr"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                placeholder="000000"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-center font-mono text-xl tracking-[0.4em] text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="fp-new-password" className="block text-sm font-medium text-slate-800 mb-1">
+                {t.resetPassword.newPasswordLabel}
+              </label>
+              <div className="relative">
+                <input
+                  id="fp-new-password"
+                  type={showNewPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={t.resetPassword.newPasswordPlaceholder}
+                  className="h-11 w-full rounded-xl border border-slate-300 bg-white ps-3 pe-10 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((v) => !v)}
+                  aria-label={showNewPassword ? t.resetPassword.hidePassword : t.resetPassword.showPassword}
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="fp-confirm-password" className="block text-sm font-medium text-slate-800 mb-1">
+                {t.resetPassword.confirmPasswordLabel}
+              </label>
+              <div className="relative">
+                <input
+                  id="fp-confirm-password"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder={t.resetPassword.confirmPasswordPlaceholder}
+                  className="h-11 w-full rounded-xl border border-slate-300 bg-white ps-3 pe-10 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((v) => !v)}
+                  aria-label={
+                    showConfirmPassword ? t.resetPassword.hidePassword : t.resetPassword.showPassword
+                  }
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <p role="alert" className="flex items-start gap-1.5 text-xs font-medium text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting || googleLoading || resending}
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-4 text-sm font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 disabled:opacity-60 transition-all cursor-pointer"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>{t.resetPassword.resetting}</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.resetPassword.resetButton}</span>
+                </>
+              )}
+            </button>
+
+            <div className="flex items-center justify-between text-xs text-slate-600 pt-1">
+              <span>
+                {cooldown > 0
+                  ? `${t.resetPassword.resendIn} ${cooldown}s`
+                  : t.resetPassword.resendReady}
+              </span>
+              <button
+                type="button"
+                disabled={cooldown > 0 || resending || submitting}
+                onClick={() => void requestResetOtp(true)}
+                className="font-semibold text-[#2563EB] disabled:text-slate-400 hover:underline cursor-pointer disabled:cursor-not-allowed"
+              >
+                {resending ? t.resetPassword.sendingOtp : t.resetPassword.resendButton}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {step === 'success' && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-center space-y-2">
+              <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600" aria-hidden="true" />
+              <h2 className="text-base font-bold text-[#0F172A]">{t.resetPassword.successTitle}</h2>
+              <p className="text-xs leading-relaxed text-slate-600">{t.resetPassword.successBody}</p>
+            </div>
+            <Link
+              to="/login"
+              className="inline-flex min-h-[46px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-4 text-sm font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 transition-all"
+            >
+              {t.resetPassword.goToSignIn}
+            </Link>
           </div>
         )}
 
-        <Link to="/login" className="block text-center text-sm font-semibold text-[#2563EB] hover:underline">
-          ← Back to Sign In
-        </Link>
+        {step !== 'success' && (
+          <OrDividerAndGoogleButton
+            loading={googleLoading}
+            onClick={() => void handleContinueWithGoogle(setError)}
+            orLabel={t.resetPassword.orLabel}
+            continueLabel={t.resetPassword.continueGoogle}
+            loadingLabel={t.resetPassword.signingInGoogle}
+          />
+        )}
+
+        {step !== 'success' && (
+          <Link to="/login" className="block text-center text-sm font-semibold text-[#2563EB] hover:underline">
+            ← {t.resetPassword.backToSignIn}
+          </Link>
+        )}
       </div>
     </div>
   );
