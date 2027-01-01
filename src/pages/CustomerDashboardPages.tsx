@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -436,8 +437,126 @@ function getChildDateLabel(child: MockChildServiceOrder, parentCreatedAt: string
   return parentCreatedAt;
 }
 
+const ORDER_CARD_LABELS: Record<
+  string,
+  {
+    serviceOne: string;
+    serviceMany: string;
+    viewTrack: string;
+    hideDetails: string;
+    orderReceipt: string;
+  }
+> = {
+  en: {
+    serviceOne: 'Service',
+    serviceMany: 'Services',
+    viewTrack: 'View Details / Track Order',
+    hideDetails: 'Hide Details',
+    orderReceipt: 'Order Receipt',
+  },
+  hi: {
+    serviceOne: 'सेवा',
+    serviceMany: 'सेवाएँ',
+    viewTrack: 'विवरण देखें / ऑर्डर ट्रैक करें',
+    hideDetails: 'विवरण छिपाएँ',
+    orderReceipt: 'ऑर्डर रसीद',
+  },
+  mr: {
+    serviceOne: 'सेवा',
+    serviceMany: 'सेवा',
+    viewTrack: 'तपशील पहा / ऑर्डर ट्रॅक करा',
+    hideDetails: 'तपशील लपवा',
+    orderReceipt: 'ऑर्डर पावती',
+  },
+  bn: {
+    serviceOne: 'পরিষেবা',
+    serviceMany: 'পরিষেবা',
+    viewTrack: 'বিস্তারিত দেখুন / অর্ডার ট্র্যাক করুন',
+    hideDetails: 'বিস্তারিত লুকান',
+    orderReceipt: 'অর্ডার রসিদ',
+  },
+  ta: {
+    serviceOne: 'சேவை',
+    serviceMany: 'சேவைகள்',
+    viewTrack: 'விவரங்கள் / ஆர்டரைக் கண்காணிக்கவும்',
+    hideDetails: 'விவரங்களை மறை',
+    orderReceipt: 'ஆர்டர் ரசீது',
+  },
+  te: {
+    serviceOne: 'సేవ',
+    serviceMany: 'సేవలు',
+    viewTrack: 'వివరాలు / ఆర్డర్ ట్రాక్ చేయండి',
+    hideDetails: 'వివరాలు దాచండి',
+    orderReceipt: 'ఆర్డర్ రసీదు',
+  },
+  gu: {
+    serviceOne: 'સેવા',
+    serviceMany: 'સેવાઓ',
+    viewTrack: 'વિગતો જુઓ / ઓર્ડર ટ્રેક કરો',
+    hideDetails: 'વિગતો છુપાવો',
+    orderReceipt: 'ઓર્ડર રસીદ',
+  },
+  kn: {
+    serviceOne: 'ಸೇವೆ',
+    serviceMany: 'ಸೇವೆಗಳು',
+    viewTrack: 'ವಿವರಗಳು / ಆರ್ಡರ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',
+    hideDetails: 'ವಿವರಗಳನ್ನು ಮರೆಮಾಡಿ',
+    orderReceipt: 'ಆರ್ಡರ್ ರಸೀದಿ',
+  },
+  ml: {
+    serviceOne: 'സേവനം',
+    serviceMany: 'സേവനങ്ങൾ',
+    viewTrack: 'വിവരങ്ങൾ / ഓർഡർ ട്രാക്ക് ചെയ്യുക',
+    hideDetails: 'വിവരങ്ങൾ മറയ്ക്കുക',
+    orderReceipt: 'ഓർഡർ രസീത്',
+  },
+  pa: {
+    serviceOne: 'ਸੇਵਾ',
+    serviceMany: 'ਸੇਵਾਵਾਂ',
+    viewTrack: 'ਵੇਰਵੇ / ਆਰਡਰ ਟਰੈਕ ਕਰੋ',
+    hideDetails: 'ਵੇਰਵੇ ਲੁਕਾਓ',
+    orderReceipt: 'ਆਰਡਰ ਰਸੀਦ',
+  },
+  or: {
+    serviceOne: 'ସେବା',
+    serviceMany: 'ସେବାଗୁଡ଼ିକ',
+    viewTrack: 'ବିବରଣୀ / ଅର୍ଡର ଟ୍ରାକ୍ କରନ୍ତୁ',
+    hideDetails: 'ବିବରଣୀ ଲୁଚାନ୍ତୁ',
+    orderReceipt: 'ଅର୍ଡର ରସିଦ',
+  },
+  as: {
+    serviceOne: 'সেৱা',
+    serviceMany: 'সেৱাসমূহ',
+    viewTrack: 'বিৱৰণ / অৰ্ডাৰ ট্ৰেক কৰক',
+    hideDetails: 'বিৱৰণ লুকুৱাওক',
+    orderReceipt: 'অৰ্ডাৰ ৰছিদ',
+  },
+  ur: {
+    serviceOne: 'سروس',
+    serviceMany: 'خدمات',
+    viewTrack: 'تفصیلات / آرڈر ٹریک کریں',
+    hideDetails: 'تفصیلات چھپائیں',
+    orderReceipt: 'آرڈر رسید',
+  },
+  mai: {
+    serviceOne: 'सेवा',
+    serviceMany: 'सेवासभ',
+    viewTrack: 'विवरण देखू / ऑर्डर ट्रैक करू',
+    hideDetails: 'विवरण नुकाउ',
+    orderReceipt: 'ऑर्डर रसीद',
+  },
+  kok: {
+    serviceOne: 'सेवा',
+    serviceMany: 'सेवा',
+    viewTrack: 'तपशील पळयात / ऑर्डर ट्रॅक करात',
+    hideDetails: 'तपशील लिपयात',
+    orderReceipt: 'ऑर्डर पावती',
+  },
+};
+
 export const OrdersListPage: React.FC = () => {
-  const {t, pick} = useLocalization();
+  const {locale, t, pick} = useLocalization();
+  const cardLabels = ORDER_CARD_LABELS[locale] ?? ORDER_CARD_LABELS.en;
   const {
     authUser,
     orders,
@@ -446,6 +565,7 @@ export const OrdersListPage: React.FC = () => {
     setReturnPage,
   } = usePreviewState();
   const [tab, setTab] = useState<OrderFilterTab>('all');
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -595,10 +715,15 @@ export const OrdersListPage: React.FC = () => {
         ...parent,
         totalChildCount: parent.children.length,
         completedChildCount: parent.children.filter((c) => c.status === 'Completed').length,
-        children: parent.children.filter((child) => matchesOrderTab(child, tab)),
+        allChildren: parent.children,
+        matchingChildren: parent.children.filter((child) => matchesOrderTab(child, tab)),
       }))
-      .filter((parent) => parent.children.length > 0);
+      .filter((parent) => parent.matchingChildren.length > 0);
   }, [orders, tab]);
+
+  const toggleOrder = useCallback((orderId: string) => {
+    setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
+  }, []);
 
   return (
     <div className="mx-auto max-w-3xl space-y-3.5 pb-4">
@@ -853,34 +978,48 @@ export const OrdersListPage: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {filteredParents.map((parent) => {
               const allCompleted =
                 parent.totalChildCount > 0 && parent.completedChildCount === parent.totalChildCount;
+              const isExpanded = expandedOrderId === parent.id;
+              const serviceCountText = `${parent.totalChildCount} ${
+                parent.totalChildCount === 1 ? cardLabels.serviceOne : cardLabels.serviceMany
+              }`;
+              const isPaid =
+                parent.paymentStatus === 'Paid' || parent.paymentStatus === 'Verified Paid';
 
               return (
-                <section
+                <article
                   key={parent.id}
-                  aria-label={`Parent Order ${parent.id}`}
-                  className="space-y-2.5"
+                  aria-label={`Order ${parent.id}`}
+                  className={`relative overflow-hidden rounded-xl border bg-white transition-all ${
+                    isExpanded
+                      ? 'border-[#93C5FD] shadow-[0_6px_18px_-6px_rgba(22,98,212,0.18)]'
+                      : 'border-[#DCE6F3] shadow-[0_2px_10px_-4px_rgba(16,42,67,0.08)] hover:border-[#BFDBFE]'
+                  }`}
                 >
-                  {/* Floating Parent Order Card */}
-                  <div className="relative overflow-hidden rounded-xl border border-[#DCE6F3] bg-white px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-[0_2px_10px_-4px_rgba(16,42,67,0.08)]">
-                    {/* Slim Left Vertical Accent Strip */}
-                    <span
-                      aria-hidden="true"
-                      className={`absolute left-0 top-1.5 bottom-1.5 w-[3.5px] rounded-r-full ${
-                        parent.paymentStatus === 'Paid' || parent.paymentStatus === 'Verified Paid'
-                          ? 'bg-[#16A34A]'
-                          : 'bg-[#F59E0B]'
-                      }`}
-                    />
+                  {/* Slim Left Vertical Accent Strip */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-0 top-1.5 bottom-1.5 w-[3.5px] rounded-r-full ${
+                      isPaid ? 'bg-[#16A34A]' : 'bg-[#F59E0B]'
+                    }`}
+                  />
 
+                  {/* Single Unified Order Card Trigger */}
+                  <button
+                    type="button"
+                    onClick={() => toggleOrder(parent.id)}
+                    aria-expanded={isExpanded}
+                    aria-controls={`order-details-${parent.id}`}
+                    className="w-full cursor-pointer px-3.5 py-3.5 sm:px-4 sm:py-4 text-start transition-colors hover:bg-[#F8FBFF]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1662D4]"
+                  >
                     <div className="flex items-center justify-between gap-3 pl-1">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <OrderOutlineTileIcon kind="parent" />
 
-                        <div className="min-w-0 space-y-1">
+                        <div className="min-w-0 space-y-1.5">
                           {/* Order ID | Calendar Date */}
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="font-mono text-xs sm:text-sm font-extrabold text-[#1454B8] tracking-tight">
@@ -893,41 +1032,50 @@ export const OrdersListPage: React.FC = () => {
                             </span>
                           </div>
 
-                          {/* Separate Verified Paid Badge */}
-                          <div>
+                          {/* Paid Badge + Service Count */}
+                          <div className="flex flex-wrap items-center gap-2">
                             <PaymentStatusBadge paymentStatus={parent.paymentStatus} />
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[#DCE6F3] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#334155]">
+                              <Package className="h-3 w-3 text-[#64748B]" aria-hidden="true" />
+                              <span>{serviceCountText}</span>
+                            </span>
                           </div>
 
-                          {/* Amount · View Details → */}
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
+                          {/* Total Amount · Expand/Track Toggle */}
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5">
                             <span className="font-mono text-sm sm:text-[15px] font-extrabold text-[#0D2554] tabular-nums">
                               ₹{parent.totalSnapshotInr}
                             </span>
-                            <span aria-hidden="true" className="text-[#94A3B8]">·</span>
-                            <Link
-                              to={`/orders/${parent.id}`}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1662D4] hover:text-[#0D2554] hover:underline whitespace-nowrap"
-                            >
-                              <span>{t.orders.viewParentDetail}</span>
-                              <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                            </Link>
+                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1662D4]">
+                              <span>{isExpanded ? cardLabels.hideDetails : cardLabels.viewTrack}</span>
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                                  isExpanded ? 'rotate-180' : ''
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Right-side Square Status Tile separated by subtle hairline */}
+                      {/* Right-side Compact Progress Tile */}
                       <div className="flex items-center border-l border-[#E8EFF8] pl-3 shrink-0">
                         {allCompleted ? (
-                          <div className="flex min-w-[78px] sm:min-w-[92px] flex-col items-center justify-center rounded-xl bg-[#E8F8EF] px-2.5 py-2.5 text-center">
+                          <div className="flex min-w-[78px] sm:min-w-[94px] flex-col items-center justify-center rounded-xl bg-[#E8F8EF] px-2.5 py-2.5 text-center">
                             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#16A34A] text-white">
                               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                             </span>
                             <span className="mt-1 text-[11px] sm:text-xs font-bold text-[#15803D]">
                               {t.orders.completedBadge}
                             </span>
+                            <span className="font-mono text-[10px] font-semibold text-[#166534] tabular-nums">
+                              {parent.completedChildCount}/{parent.totalChildCount} {t.orders.doneSuffix}
+                            </span>
                           </div>
                         ) : (
-                          <div className="flex min-w-[78px] sm:min-w-[92px] flex-col items-center justify-center rounded-xl bg-[#EEF5FF] px-2.5 py-2 text-center">
+                          <div className="flex min-w-[78px] sm:min-w-[94px] flex-col items-center justify-center rounded-xl bg-[#EEF5FF] px-2.5 py-2 text-center">
                             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1662D4] text-white">
                               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                             </span>
@@ -941,87 +1089,141 @@ export const OrdersListPage: React.FC = () => {
                         )}
                       </div>
                     </div>
-                  </div>
+                  </button>
 
-                  {/* Floating Individual Child Service Cards */}
-                  {parent.children.map((child) => {
-                    const categorySlug = toCategorySlug(child.categorySlug);
-                    const dateLabel = getChildDateLabel(child, parent.createdAt);
-                    const isCompleted = child.status === 'Completed';
-                    const isAttention = child.status === 'Need Information';
-
-                    return (
-                      <div
-                        key={child.id}
-                        className="relative overflow-hidden rounded-xl border border-[#DCE6F3] bg-white px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-[0_2px_10px_-4px_rgba(16,42,67,0.07)] hover:border-[#BFDBFE] transition-colors"
-                      >
-                        {/* Slim Left Vertical Accent Strip */}
-                        <span
-                          aria-hidden="true"
-                          className={`absolute left-0 top-1.5 bottom-1.5 w-[3.5px] rounded-r-full ${getChildEdgeColor(
-                            child.status
-                          )}`}
-                        />
-
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3.5 pl-1">
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <OrderOutlineTileIcon kind={categorySlug} />
-
-                            <div className="min-w-0 flex-1">
-                              {/* Child ID | Calendar Date */}
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                <span className="font-mono text-xs sm:text-[13px] font-extrabold text-[#1454B8] tracking-tight">
-                                  {child.id}
+                  {/* Expandable Multi-Service Detail View inside the same order card */}
+                  {isExpanded && (
+                    <div
+                      id={`order-details-${parent.id}`}
+                      className="border-t border-[#E2ECF8] bg-[#F8FBFF] px-3.5 py-3.5 sm:px-4 sm:py-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#475569]">
+                          <span className="font-bold text-[#0D2554]">
+                            {t.orders.childServices} ({parent.totalChildCount})
+                          </span>
+                          {parent.receiptRef && (
+                            <>
+                              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                              <span className="inline-flex items-center gap-1 text-[11px]">
+                                <Receipt className="h-3 w-3 text-[#64748B]" aria-hidden="true" />
+                                <span>
+                                  {t.orders.receiptRef}{' '}
+                                  <strong className="font-mono text-[#0D2554]">{parent.receiptRef}</strong>
                                 </span>
-                                <span aria-hidden="true" className="text-[#CBD5E1]">|</span>
-                                <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-[#475569]">
-                                  <Calendar className="h-3 w-3 shrink-0 text-[#64748B]" aria-hidden="true" />
-                                  <span>{dateLabel}</span>
-                                </span>
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        <Link
+                          to={`/orders/${parent.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#1662D4] hover:text-[#0D2554] hover:underline whitespace-nowrap"
+                        >
+                          <span>{cardLabels.orderReceipt}</span>
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </Link>
+                      </div>
+
+                      <div className="space-y-2.5 pl-1">
+                        {parent.allChildren.map((child) => {
+                          const categorySlug = toCategorySlug(child.categorySlug);
+                          const dateLabel = getChildDateLabel(child, parent.createdAt);
+                          const isCompleted = child.status === 'Completed';
+                          const isAttention = child.status === 'Need Information';
+                          const matchesCurrentTab = tab === 'all' || matchesOrderTab(child, tab);
+
+                          return (
+                            <div
+                              key={child.id}
+                              className={`relative overflow-hidden rounded-xl border bg-white p-3.5 space-y-3 transition-colors ${
+                                matchesCurrentTab && tab !== 'all'
+                                  ? 'border-[#93C5FD] shadow-[0_2px_8px_-4px_rgba(22,98,212,0.16)]'
+                                  : 'border-[#DCE6F3]'
+                              }`}
+                            >
+                              {/* Slim Left Vertical Accent Strip per service */}
+                              <span
+                                aria-hidden="true"
+                                className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${getChildEdgeColor(
+                                  child.status
+                                )}`}
+                              />
+
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pl-1">
+                                <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                                  <OrderOutlineTileIcon kind={categorySlug} />
+
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                      <span className="font-mono text-xs sm:text-[13px] font-extrabold text-[#1454B8] tracking-tight">
+                                        {child.id}
+                                      </span>
+                                      <span aria-hidden="true" className="text-[#CBD5E1]">|</span>
+                                      <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-[#475569]">
+                                        <Calendar className="h-3 w-3 shrink-0 text-[#64748B]" aria-hidden="true" />
+                                        <span>{dateLabel}</span>
+                                      </span>
+                                      {typeof child.feeSnapshotInr === 'number' && (
+                                        <>
+                                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                                          <span className="font-mono text-[11px] sm:text-xs font-semibold text-[#334155] tabular-nums">
+                                            ₹{child.feeSnapshotInr}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+
+                                    <h3 className="mt-0.5 text-[13px] sm:text-sm font-bold text-[#0D2554] leading-snug">
+                                      {pick(child.serviceTitle)}
+                                    </h3>
+
+                                    <p className="mt-0.5 text-[11px] sm:text-xs text-[#475569] leading-snug">
+                                      {pick(child.etaText)}
+                                    </p>
+
+                                    {isAttention && child.missingInfoRequest && (
+                                      <p className="mt-1.5 inline-flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1 text-[11px] font-medium text-amber-900">
+                                        <AlertCircle
+                                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
+                                          aria-hidden="true"
+                                        />
+                                        <span>{pick(child.missingInfoRequest)}</span>
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pl-1 sm:pl-0">
+                                  <StatusLabel status={child.status} />
+                                  <Link
+                                    to={`/orders/${parent.id}/service/${child.id}`}
+                                    className="inline-flex h-8.5 items-center justify-center gap-1.5 rounded-lg bg-[#1662D4] px-3.5 text-xs font-semibold text-white shadow-[0_2px_6px_-2px_rgba(22,98,212,0.5)] hover:bg-[#124FAD] transition-colors whitespace-nowrap"
+                                  >
+                                    {isCompleted ? (
+                                      <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    ) : (
+                                      <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    )}
+                                    <span>{t.orders.viewChildTracker}</span>
+                                  </Link>
+                                </div>
                               </div>
 
-                              {/* Bold Service Name */}
-                              <h3 className="mt-0.5 text-[13px] sm:text-sm font-bold text-[#0D2554] leading-snug">
-                                {pick(child.serviceTitle)}
-                              </h3>
-
-                              {/* Delivery / Processing Subtitle */}
-                              <p className="mt-0.5 text-[11px] sm:text-xs text-[#475569] leading-snug">
-                                {pick(child.etaText)}
-                              </p>
-
-                              {/* Subtle Action Required notice when Need Information */}
-                              {isAttention && child.missingInfoRequest && (
-                                <p className="mt-1.5 inline-flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1 text-[11px] font-medium text-amber-900">
-                                  <AlertCircle
-                                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                                    aria-hidden="true"
-                                  />
-                                  <span>{pick(child.missingInfoRequest)}</span>
-                                </p>
-                              )}
+                              <div className="border-t border-[#EDF2F7] pt-2.5 pl-1">
+                                <FiveStepHorizontalTracker
+                                  tracker={child.tracker}
+                                  status={child.status}
+                                  compact
+                                />
+                              </div>
                             </div>
-                          </div>
-
-                          {/* Right-side Royal Blue "Track Status" CTA Button */}
-                          <div className="flex items-center sm:border-l sm:border-[#E8EFF8] sm:pl-3.5 shrink-0">
-                            <Link
-                              to={`/orders/${parent.id}/service/${child.id}`}
-                              className="inline-flex h-8.5 sm:h-9 w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-[#1662D4] px-3.5 text-xs font-semibold text-white shadow-[0_2px_6px_-2px_rgba(22,98,212,0.5)] hover:bg-[#124FAD] transition-colors whitespace-nowrap"
-                            >
-                              {isCompleted ? (
-                                <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              ) : (
-                                <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              )}
-                              <span>{t.orders.viewChildTracker}</span>
-                            </Link>
-                          </div>
-                        </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </section>
+                    </div>
+                  )}
+                </article>
               );
             })}
           </div>
