@@ -754,9 +754,10 @@ export const ForgotPasswordPage: React.FC = () => {
   const {t} = useLocalization();
   const {googleLoading, handleContinueWithGoogle} = useGoogleAuthFlow();
 
-  const [step, setStep] = useState<'phone' | 'verify' | 'success'>('phone');
+  const [step, setStep] = useState<'phone' | 'otp' | 'password' | 'success'>('phone');
   const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState('');
+  const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -773,6 +774,15 @@ export const ForgotPasswordPage: React.FC = () => {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [cooldown]);
+
+  const handleStartOver = () => {
+    setStep('phone');
+    setError('');
+    setOtp('');
+    setResetToken('');
+    setNewPassword('');
+    setConfirmPassword('');
+  };
 
   const requestResetOtp = async (isResend: boolean) => {
     const cleanPhone = mobile.trim();
@@ -810,7 +820,8 @@ export const ForgotPasswordPage: React.FC = () => {
 
       setCooldown(60);
       setOtp('');
-      setStep('verify');
+      setResetToken('');
+      setStep('otp');
     } catch {
       setError(t.resetPassword.errGenericSend);
     } finally {
@@ -824,7 +835,7 @@ export const ForgotPasswordPage: React.FC = () => {
     void requestResetOtp(false);
   };
 
-  const handleVerifyAndReset = async (e: React.FormEvent) => {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPhone = mobile.trim();
     const cleanOtp = otp.trim();
@@ -835,6 +846,52 @@ export const ForgotPasswordPage: React.FC = () => {
     }
     if (!/^\d{6}$/.test(cleanOtp)) {
       setError(t.resetPassword.errInvalidOtp);
+      return;
+    }
+
+    setError('');
+    setSubmitting(true);
+    try {
+      const response = await fetch('/api/verify-reset-otp', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          phone: cleanPhone,
+          otp: cleanOtp,
+          verifyOnly: true,
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        verified?: boolean;
+        resetToken?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !data.success || !data.verified || !data.resetToken) {
+        setError(data.error || t.resetPassword.errGenericVerify);
+        return;
+      }
+
+      setResetToken(data.resetToken);
+      setOtp('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setStep('password');
+    } catch {
+      setError(t.resetPassword.errGenericVerify);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSetNewPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPhone = mobile.trim();
+
+    if (!resetToken) {
+      setStep('otp');
+      setError(t.resetPassword.errGenericVerify);
       return;
     }
     if (newPassword.length < 8) {
@@ -854,7 +911,7 @@ export const ForgotPasswordPage: React.FC = () => {
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           phone: cleanPhone,
-          otp: cleanOtp,
+          resetToken,
           newPassword,
         }),
       });
@@ -868,6 +925,7 @@ export const ForgotPasswordPage: React.FC = () => {
         return;
       }
 
+      setResetToken('');
       setNewPassword('');
       setConfirmPassword('');
       setOtp('');
@@ -935,8 +993,8 @@ export const ForgotPasswordPage: React.FC = () => {
           </form>
         )}
 
-        {step === 'verify' && (
-          <form onSubmit={handleVerifyAndReset} className="space-y-4" noValidate>
+        {step === 'otp' && (
+          <form onSubmit={handleVerifyOtp} className="space-y-4" noValidate>
             <div className="flex items-start gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/75 p-3 text-xs text-slate-700">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" aria-hidden="true" />
               <div className="space-y-1">
@@ -948,11 +1006,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setStep('phone');
-                    setError('');
-                    setOtp('');
-                  }}
+                  onClick={handleStartOver}
                   className="font-semibold text-[#2563EB] hover:underline cursor-pointer"
                 >
                   {t.resetPassword.changeNumber}
@@ -977,6 +1031,67 @@ export const ForgotPasswordPage: React.FC = () => {
                 placeholder="000000"
                 className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-center font-mono text-xl tracking-[0.4em] text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
               />
+            </div>
+
+            {error && (
+              <p role="alert" className="flex items-start gap-1.5 text-xs font-medium text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting || googleLoading || resending}
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-4 text-sm font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 disabled:opacity-60 transition-all cursor-pointer"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>{t.resetPassword.verifyingOtp}</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.resetPassword.verifyOtpButton}</span>
+                </>
+              )}
+            </button>
+
+            <div className="flex items-center justify-between text-xs text-slate-600 pt-1">
+              <span>
+                {cooldown > 0
+                  ? `${t.resetPassword.resendIn} ${cooldown}s`
+                  : t.resetPassword.resendReady}
+              </span>
+              <button
+                type="button"
+                disabled={cooldown > 0 || resending || submitting}
+                onClick={() => void requestResetOtp(true)}
+                className="font-semibold text-[#2563EB] disabled:text-slate-400 hover:underline cursor-pointer disabled:cursor-not-allowed"
+              >
+                {resending ? t.resetPassword.sendingOtp : t.resetPassword.resendButton}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {step === 'password' && (
+          <form onSubmit={handleSetNewPassword} className="space-y-4" noValidate>
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/85 p-3 text-xs text-emerald-950"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <p className="font-semibold">
+                  {t.resetPassword.otpVerifiedTitle}{' '}
+                  <span className="font-mono font-bold" dir="ltr">
+                    +91 {mobile}
+                  </span>
+                </p>
+                <p className="text-emerald-800">{t.resetPassword.otpVerifiedBody}</p>
+              </div>
             </div>
 
             <div>
@@ -1042,15 +1157,24 @@ export const ForgotPasswordPage: React.FC = () => {
             </div>
 
             {error && (
-              <p role="alert" className="flex items-start gap-1.5 text-xs font-medium text-red-700">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{error}</span>
-              </p>
+              <div role="alert" className="space-y-1.5 text-xs font-medium text-red-700">
+                <p className="flex items-start gap-1.5">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{error}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={handleStartOver}
+                  className="font-semibold text-[#2563EB] hover:underline cursor-pointer"
+                >
+                  {t.resetPassword.changeNumber}
+                </button>
+              </div>
             )}
 
             <button
               type="submit"
-              disabled={submitting || googleLoading || resending}
+              disabled={submitting || googleLoading}
               className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] px-4 text-sm font-semibold text-white shadow-sm shadow-blue-700/20 hover:brightness-110 disabled:opacity-60 transition-all cursor-pointer"
             >
               {submitting ? (
@@ -1065,22 +1189,6 @@ export const ForgotPasswordPage: React.FC = () => {
                 </>
               )}
             </button>
-
-            <div className="flex items-center justify-between text-xs text-slate-600 pt-1">
-              <span>
-                {cooldown > 0
-                  ? `${t.resetPassword.resendIn} ${cooldown}s`
-                  : t.resetPassword.resendReady}
-              </span>
-              <button
-                type="button"
-                disabled={cooldown > 0 || resending || submitting}
-                onClick={() => void requestResetOtp(true)}
-                className="font-semibold text-[#2563EB] disabled:text-slate-400 hover:underline cursor-pointer disabled:cursor-not-allowed"
-              >
-                {resending ? t.resetPassword.sendingOtp : t.resetPassword.resendButton}
-              </button>
-            </div>
           </form>
         )}
 

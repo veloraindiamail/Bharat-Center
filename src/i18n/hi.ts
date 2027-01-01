@@ -533,5 +533,9 @@ export const hi: TranslationSchema = {
     errPasswordMismatch: 'नया पासवर्ड और पुष्टि पासवर्ड मेल नहीं खाते।',
     errGenericSend: 'अभी OTP नहीं भेजा जा सकता। कृपया दोबारा प्रयास करें।',
     errGenericVerify: 'अभी पासवर्ड रीसेट नहीं हो सका। कृपया OTP जाँचकर दोबारा प्रयास करें।',
+    verifyOtpButton: 'OTP सत्यापित करें',
+    verifyingOtp: 'OTP सत्यापित हो रहा है...',
+    otpVerifiedTitle: 'मोबाइल नंबर सत्यापित हो गया!',
+    otpVerifiedBody: 'OTP सत्यापित हो गया है। अब अपने खाते के लिए नया पासवर्ड सेट करें।',
   },
 };

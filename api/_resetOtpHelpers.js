@@ -5,6 +5,7 @@ import {getFirestore} from 'firebase-admin/firestore';
 
 export const OTP_COLLECTION = 'password_reset_otps';
 export const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
+export const RESET_TOKEN_TTL_MS = 10 * 60 * 1000; // 10 minutes after OTP verified
 export const RATE_LIMIT_MS = 60 * 1000; // 60 seconds
 export const MAX_VERIFY_ATTEMPTS = 5;
 export const FIREBASE_PROJECT_ID = 'bharat-center';
@@ -58,6 +59,37 @@ export function verifyOtpHash(phone, otp, salt, expectedHash) {
     return false;
   }
   const computedHex = hashOtp(phone, otp, salt);
+  const computedBuf = Buffer.from(computedHex, 'hex');
+  const expectedBuf = Buffer.from(expectedHash, 'hex');
+  if (computedBuf.length !== expectedBuf.length || computedBuf.length === 0) {
+    return false;
+  }
+  return crypto.timingSafeEqual(computedBuf, expectedBuf);
+}
+
+export function generateResetToken() {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
+export function isValidResetToken(raw) {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  return /^[A-Za-z0-9_-]{32,128}$/.test(trimmed);
+}
+
+export function hashResetToken(phone, token, salt) {
+  const pepper = process.env.OTP_HASH_SECRET || '';
+  return crypto
+    .createHash('sha256')
+    .update(`${salt}:${pepper}:${phone}:${token}`)
+    .digest('hex');
+}
+
+export function verifyResetTokenHash(phone, token, salt, expectedHash) {
+  if (typeof salt !== 'string' || typeof expectedHash !== 'string' || !salt || !expectedHash) {
+    return false;
+  }
+  const computedHex = hashResetToken(phone, token, salt);
   const computedBuf = Buffer.from(computedHex, 'hex');
   const expectedBuf = Buffer.from(expectedHash, 'hex');
   if (computedBuf.length !== expectedBuf.length || computedBuf.length === 0) {

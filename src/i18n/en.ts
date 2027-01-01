@@ -531,6 +531,10 @@ export const en = {
     errPasswordMismatch: 'New password and confirm password do not match.',
     errGenericSend: 'Unable to send OTP right now. Please try again.',
     errGenericVerify: 'Unable to reset password right now. Please verify your OTP and try again.',
+    verifyOtpButton: 'Verify OTP',
+    verifyingOtp: 'Verifying OTP...',
+    otpVerifiedTitle: 'Mobile number verified!',
+    otpVerifiedBody: 'OTP verified. Now set a new password for your account.',
   },
 } as const;
 
