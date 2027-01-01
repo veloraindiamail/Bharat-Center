@@ -4,11 +4,11 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronRight,
   Clock,
   Download,
-  FileText,
   ListFilter,
   LogIn,
   Package,
@@ -27,6 +27,7 @@ import {FiveStepHorizontalTracker} from '../components/FiveStepHorizontalTracker
 import {StatusLabel} from '../components/StatusLabel';
 import {ServicePillGrid} from '../components/ServicePillGrid';
 import {PaymentGatewayCheckout} from '../components/PaymentGatewayCheckout';
+import {downloadOrderReceiptPdf} from '../utils/generateOrderReceiptPdf';
 
 export const CustomerDashboardHome: React.FC = () => {
   const {t, pick} = useLocalization();
@@ -524,6 +525,7 @@ export const OrdersListPage: React.FC = () => {
   const {
     authUser,
     orders,
+    ordersLoading,
     refreshOrdersFromStorage,
     setPendingServiceToApply,
     setReturnPage,
@@ -633,7 +635,7 @@ export const OrdersListPage: React.FC = () => {
               <span>{t.orders.signInCreateAccount}</span>
             </Link>
           </div>
-        ) : isLoading ? (
+        ) : isLoading || ordersLoading ? (
           <div className="space-y-2.5">
             {[1, 2, 3].map((card) => (
               <div
@@ -805,9 +807,10 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
   const navigate = useNavigate();
   const {locale, t, pick} = useLocalization();
   const labels = ORDER_UI_LABELS[locale] ?? ORDER_UI_LABELS.en;
-  const {orders} = usePreviewState();
+  const {orders, ordersLoading} = usePreviewState();
   const [showReceipt, setShowReceipt] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState(false);
+  const [receiptDownloaded, setReceiptDownloaded] = useState(false);
 
   const parent = orders.find((o) => o.id === parentOrderId);
 
@@ -820,6 +823,18 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
   }, [parent, initialChildOrderId]);
 
   if (!parent || !activeChild) {
+    if (ordersLoading) {
+      return (
+        <div className="mx-auto max-w-3xl lg:max-w-4xl space-y-4">
+          <div className="h-5 w-28 rounded bg-slate-200 animate-pulse" />
+          <div className="rounded-2xl border border-[#E2EAF4] bg-white p-6 space-y-4 animate-pulse">
+            <div className="h-7 w-40 rounded bg-slate-200" />
+            <div className="h-4 w-56 rounded bg-slate-100" />
+          </div>
+          <div className="rounded-2xl border border-[#E2EAF4] bg-white p-6 h-48 animate-pulse" />
+        </div>
+      );
+    }
     return (
       <div className="mx-auto max-w-3xl rounded-2xl border border-[#E2EAF4] bg-white p-8 text-center space-y-3">
         <p className="text-base font-bold text-[#0D2554]">
@@ -834,6 +849,12 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
       </div>
     );
   }
+
+  const handleDownloadPdfReceipt = () => {
+    downloadOrderReceiptPdf(parent);
+    setReceiptDownloaded(true);
+    window.setTimeout(() => setReceiptDownloaded(false), 2000);
+  };
 
   const handleSelectService = (childId: string) => {
     setDownloadNotice(false);
@@ -874,8 +895,8 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-            <div className="text-right">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="text-right mr-1 sm:mr-1.5">
               <p className="font-mono text-xl sm:text-2xl font-bold text-[#0D2554] tabular-nums">
                 ₹{parent.totalSnapshotInr}
               </p>
@@ -896,6 +917,23 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                 <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               <span>{showReceipt ? labels.closeReceipt : labels.receipt}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdfReceipt}
+              aria-label="Download PDF Receipt"
+              title="Download PDF Receipt"
+              className={`inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                receiptDownloaded
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                  : 'border-[#CBD9EC] bg-white text-[#0D2554] hover:border-[#1662D4] hover:bg-[#EEF5FF] hover:text-[#1662D4]'
+              }`}
+            >
+              {receiptDownloaded ? (
+                <Check className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+              ) : (
+                <Download className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
@@ -999,6 +1037,13 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
           <FiveStepHorizontalTracker
             tracker={activeChild.tracker}
             status={activeChild.status}
+            stepDates={activeChild.stepDates}
+            estimatedCompletionDate={activeChild.estimatedCompletionDate}
+            orderCreatedAtMs={parent.createdAtMs}
+            orderCreatedAtLabel={parent.createdAt}
+            categorySlug={activeChild.categorySlug}
+            serviceSlug={activeChild.serviceSlug}
+            statusNote={pick(activeChild.etaText)}
           />
         </div>
 
@@ -1062,96 +1107,6 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
           </div>
         )}
       </section>
-
-      {/* Activity Timeline & Submitted Documents */}
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
-        <section className="lg:col-span-7 rounded-2xl border border-[#E2EAF4] bg-white p-4 sm:p-6">
-          <h3 className="text-sm sm:text-base font-bold text-[#0D2554]">
-            {labels.activityTimeline}
-          </h3>
-          {activeChild.timeline.length === 0 ? (
-            <p className="mt-3 text-xs text-[#64748B]">{labels.noEventsYet}</p>
-          ) : (
-            <ol className="mt-4 space-y-0">
-              {activeChild.timeline.map((event, idx) => {
-                const isLast = idx === activeChild.timeline.length - 1;
-                return (
-                  <li key={event.id} className="relative flex gap-3 pb-4 last:pb-0">
-                    {!isLast && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-[5px] top-3.5 bottom-0 w-px bg-[#E2EAF4]"
-                      />
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className={`mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full border-2 ${
-                        isLast
-                          ? 'border-[#1662D4] bg-[#1662D4]'
-                          : 'border-[#93C5FD] bg-white'
-                      }`}
-                    />
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                        <p className="text-[13px] font-semibold text-[#0D2554]">
-                          {pick(event.title)}
-                        </p>
-                        <span className="font-mono text-[11px] text-[#64748B] shrink-0">
-                          {event.timestamp}
-                        </span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-[#475569]">
-                        {pick(event.detail)}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </section>
-
-        <section className="lg:col-span-5 rounded-2xl border border-[#E2EAF4] bg-white p-4 sm:p-6 space-y-4">
-          <h3 className="text-sm sm:text-base font-bold text-[#0D2554]">
-            {labels.submittedDocuments}
-          </h3>
-          {activeChild.linkedDocLabels.length === 0 ? (
-            <p className="text-xs text-[#64748B]">{labels.noDocsYet}</p>
-          ) : (
-            <ul className="divide-y divide-[#EDF2F7]">
-              {activeChild.linkedDocLabels.map((docName) => (
-                <li
-                  key={docName}
-                  className="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0 text-xs text-[#334155]"
-                >
-                  <FileText className="h-4 w-4 shrink-0 text-[#1662D4]" aria-hidden="true" />
-                  <span className="font-mono truncate">{docName}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {activeChild.submittedFormDetails && activeChild.submittedFormDetails.length > 0 && (
-            <div className="border-t border-[#EDF2F7] pt-3.5 space-y-2">
-              <h4 className="text-xs font-semibold text-[#0D2554]">
-                {labels.applicationDetails}
-              </h4>
-              <dl className="space-y-1.5 text-xs">
-                {activeChild.submittedFormDetails.map((field) => (
-                  <div key={field.label} className="flex items-start justify-between gap-3">
-                    <dt className="text-[#64748B]">{field.label}</dt>
-                    <dd className="font-medium text-[#0D2554] text-right">{field.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          )}
-
-          <p className="border-t border-[#EDF2F7] pt-3 text-[11px] leading-relaxed text-[#64748B]">
-            {labels.privacyNote}
-          </p>
-        </section>
-      </div>
     </div>
   );
 };

@@ -35,7 +35,7 @@ import {
   type SupportCallbackRequest,
   type UploadedOrderDocument,
 } from './mockPreviewData';
-import {formatOrderTimestamp, formatShortTimelineTimestamp} from './orderRepository';
+import {dedupeOrders, formatOrderTimestamp, formatShortTimelineTimestamp} from './orderRepository';
 import {fitDocumentsToFirestoreBudget} from '../utils/imageCompression';
 
 export const ORDERS_COLLECTION = 'orders';
@@ -201,6 +201,13 @@ function deserializeFirestoreOrder(
     typeof data.createdAtLabel === 'string' ? data.createdAtLabel : undefined
   );
 
+  const updatedAtMs =
+    data.updatedAt && typeof (data.updatedAt as {toMillis?: () => number}).toMillis === 'function'
+      ? (data.updatedAt as {toMillis: () => number}).toMillis()
+      : typeof data.updatedAtMs === 'number'
+        ? data.updatedAtMs
+        : createdAtMs;
+
   // If full children array is present, reconstruct directly with top-level status synced
   if (Array.isArray(data.children) && data.children.length > 0) {
     const children = (data.children as MockChildServiceOrder[]).map((child, idx) => {
@@ -219,6 +226,7 @@ function deserializeFirestoreOrder(
       userId: typeof data.userId === 'string' ? data.userId : undefined,
       createdAt: createdAtLabel,
       createdAtMs,
+      updatedAtMs,
       customerName: String(data.customerName || 'Bharat Center Customer'),
       customerEmail: typeof data.customerEmail === 'string' ? data.customerEmail : undefined,
       applicantMobile:
@@ -369,7 +377,7 @@ export function subscribeToFirestoreOrders(
       const liveOrders: MockParentOrder[] = snapshot.docs.map((docSnap) =>
         deserializeFirestoreOrder(docSnap.id, docSnap.data() as Record<string, unknown>)
       );
-      onOrders(liveOrders);
+      onOrders(dedupeOrders(liveOrders));
     },
     (error) => {
       const code =
@@ -401,11 +409,12 @@ export function subscribeToCustomerOrders(
   return onSnapshot(
     q,
     (snapshot) => {
-      const liveOrders: MockParentOrder[] = snapshot.docs.map((docSnap) =>
-        deserializeFirestoreOrder(docSnap.id, docSnap.data() as Record<string, unknown>)
-      );
-      liveOrders.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
-      onOrders(liveOrders);
+      const liveOrders: MockParentOrder[] = snapshot.docs
+        .map((docSnap) =>
+          deserializeFirestoreOrder(docSnap.id, docSnap.data() as Record<string, unknown>)
+        )
+        .filter((order) => order.userId === uid);
+      onOrders(dedupeOrders(liveOrders));
     },
     (error) => {
       const code =

@@ -19,11 +19,10 @@ import {
   ORDERS_STORAGE_KEY,
   applyChildStatusTransition,
   buildParentOrderFromCheckout,
+  dedupeOrders,
   formatOrderTimestamp,
   formatShortTimelineTimestamp,
-  loadOrders,
   loadPendingDraft,
-  saveOrders,
   savePendingDraft,
   type CreatePaidOrderInput,
   type PendingApplicationDraft,
@@ -280,6 +279,7 @@ interface PreviewStateContextValue {
   saveServiceItem: (service: SubServiceOption, isNew: boolean) => Promise<void>;
   deleteServiceItem: (serviceId: string) => Promise<void>;
   orders: MockParentOrder[];
+  ordersLoading: boolean;
   placePaidOrder: (input: Omit<CreatePaidOrderInput, 'basketServices'>) => MockParentOrder;
   updateChildOrderStatus: (
     parentOrderId: string,
@@ -336,6 +336,7 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
   const [servicesLoading, setServicesLoading] = useState<boolean>(true);
 
   const [orders, setOrders] = useState<MockParentOrder[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState<boolean>(false);
   const [supportRequests, setSupportRequests] = useState<SupportCallbackRequest[]>(() =>
     loadCachedSupportRequests()
   );
@@ -572,25 +573,39 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
 
     if (!authUser) {
       setOrders([]);
+      setOrdersLoading(false);
       setNotifications([]);
       setDocuments([]);
       setRegisteredUsers([]);
+      try {
+        window.localStorage.removeItem(ORDERS_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
       return () => {
         unsubscribeServices();
       };
+    }
+
+    // Remove any stale local order cache so refreshes never merge fake or duplicate orders
+    try {
+      window.localStorage.removeItem(ORDERS_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
     }
 
     const isAdmin = isAuthorizedAdmin(authUser);
 
     if (isAdmin) {
       setNotifications([]);
+      setOrdersLoading(true);
       const unsubscribeOrders = subscribeToFirestoreOrders(
         (liveOrders) => {
-          setOrders(liveOrders);
-          saveOrders(liveOrders);
+          setOrders(dedupeOrders(liveOrders));
+          setOrdersLoading(false);
         },
         () => {
-          setOrders((prev) => (prev.length > 0 ? prev : loadOrders()));
+          setOrdersLoading(false);
         }
       );
 
@@ -621,23 +636,21 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
       };
     }
 
-    // Logged-in Customer: strictly scope orders, documents, and notifications to authUser.uid
+    // Logged-in Customer: strictly scope orders, documents, and notifications to live Firestore records for authUser.uid
     const uid = authUser.uid;
     setRegisteredUsers([]);
+    setOrdersLoading(true);
 
     const unsubscribeCustomerOrders = subscribeToCustomerOrders(
       uid,
       (liveOrders) => {
-        setOrders(liveOrders);
-        setDocuments(extractDocumentsFromOrders(liveOrders));
-        // Preserve other users' local cache entries if any, updating this user's orders cleanly
-        const otherCached = loadOrders().filter((o) => o.userId && o.userId !== uid);
-        saveOrders([...liveOrders, ...otherCached]);
+        const cleanOrders = dedupeOrders(liveOrders.filter((o) => o.userId === uid));
+        setOrders(cleanOrders);
+        setDocuments(extractDocumentsFromOrders(cleanOrders));
+        setOrdersLoading(false);
       },
       () => {
-        const userCached = loadOrders().filter((o) => o.userId === uid);
-        setOrders(userCached);
-        setDocuments(extractDocumentsFromOrders(userCached));
+        setOrdersLoading(false);
       }
     );
 
@@ -706,21 +719,13 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
       setDocuments([]);
       return;
     }
-    if (isAuthorizedAdmin(currentUser)) {
-      setOrders(loadOrders());
-      return;
-    }
-    const scoped = loadOrders().filter((o) => o.userId === currentUser.uid);
-    setOrders(scoped);
-    setDocuments(extractDocumentsFromOrders(scoped));
+    setOrders((prev) => dedupeOrders(prev));
   }, []);
 
-  // Cross-tab fallback sync strictly scoped to the active user
+  // Cross-tab fallback sync strictly scoped to the active user (notifications & support only; orders come live from Firestore)
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === ORDERS_STORAGE_KEY) {
-        refreshOrdersFromStorage();
-      } else if (e.key === NOTIFICATIONS_CACHE_KEY) {
+      if (e.key === NOTIFICATIONS_CACHE_KEY) {
         const currentUser = authUserRef.current;
         if (currentUser && !isAuthorizedAdmin(currentUser)) {
           setNotifications(loadCachedNotificationsForUser(currentUser.uid));
@@ -731,7 +736,7 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
-  }, [refreshOrdersFromStorage]);
+  }, []);
 
   const setPendingApplicationDraft = useCallback((draft: PendingApplicationDraft | null) => {
     setPendingDraftState(draft);
@@ -774,30 +779,17 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
         createdAtMs: Date.now(),
       };
 
-      // Optimistic local state update so receipt & My Orders respond immediately
-      const updatedOrders = [newOrder, ...currentOrders];
-      setOrders(updatedOrders);
-      const otherCachedOrders = loadOrders().filter(
-        (o) => o.id !== newOrder.id && (!activeUser?.uid || o.userId !== activeUser.uid)
-      );
-      saveOrders([newOrder, ...updatedOrders.filter((o) => o.id !== newOrder.id && o.userId === activeUser?.uid), ...otherCachedOrders]);
+      // Optimistic in-memory update (strictly deduplicated; persisted to Firestore right below)
+      setOrders((prev) => dedupeOrders([newOrder, ...prev]));
 
       // Persist live to Cloud Firestore `orders` collection
       void createOrderInFirestore(newOrder)
         .then((firestoreDocId) => {
-          setOrders((prev) => {
-            const attached = prev.map((o) =>
-              o.id === newOrder.id ? {...o, firestoreDocId} : o
-            );
-            const otherStored = loadOrders().filter(
-              (o) => o.id !== newOrder.id && (!activeUser?.uid || o.userId !== activeUser.uid)
-            );
-            saveOrders([
-              ...attached.filter((o) => !activeUser?.uid || o.userId === activeUser.uid),
-              ...otherStored,
-            ]);
-            return attached;
-          });
+          setOrders((prev) =>
+            dedupeOrders(
+              prev.map((o) => (o.id === newOrder.id ? {...o, firestoreDocId} : o))
+            )
+          );
         })
         .catch((err) => {
           reportFirestoreError('saving order', err);
@@ -869,8 +861,7 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
         childOrderId,
         nextStatus
       );
-      saveOrders(updated);
-      setOrders(updated);
+      setOrders(dedupeOrders(updated));
 
       const updatedParent = updated.find((p) => p.id === parentOrderId);
       if (updatedParent) {
@@ -1070,6 +1061,7 @@ export const PreviewStateProvider: React.FC<{children: React.ReactNode}> = ({chi
         saveServiceItem,
         deleteServiceItem,
         orders,
+        ordersLoading,
         placePaidOrder,
         updateChildOrderStatus,
         refreshOrdersFromStorage,

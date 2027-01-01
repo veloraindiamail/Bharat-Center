@@ -67,27 +67,86 @@ export function formatShortTimelineTimestamp(date: Date = new Date()): string {
   return `${day} ${month}, ${time}`;
 }
 
-const LEGACY_MOCK_ORDER_IDS = new Set(['ORD-1001', 'ORD-1002']);
+export function formatShortDayMonth(date: Date): string {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = date.toLocaleString('en-US', {month: 'short'});
+  return `${day} ${month}`;
+}
 
-export function isLegacyMockOrder(order: MockParentOrder): boolean {
-  return LEGACY_MOCK_ORDER_IDS.has(order.id) && !order.userId;
+export function addWorkingDays(baseMs: number, daysToAdd: number): Date {
+  const d = new Date(baseMs);
+  let remaining = Math.max(0, daysToAdd);
+  while (remaining > 0) {
+    d.setDate(d.getDate() + 1);
+    const dow = d.getDay();
+    if (dow !== 0 && dow !== 6) {
+      remaining -= 1;
+    }
+  }
+  return d;
+}
+
+export function estimateServiceCompletionDays(categorySlug: string, serviceSlug = ''): number {
+  const s = `${categorySlug} ${serviceSlug}`.toLowerCase();
+  if (s.includes('passport')) return 12;
+  if (s.includes('voter')) return 10;
+  if (s.includes('gst')) return 7;
+  if (s.includes('pf') || s.includes('epfo')) return 5;
+  if (s.includes('pan')) return 7;
+  return 7;
+}
+
+/**
+ * Deduplicates orders strictly by Firestore document ID and unique Order ID,
+ * keeping the most recently updated / authoritative Firestore record.
+ */
+export function dedupeOrders(orders: MockParentOrder[]): MockParentOrder[] {
+  const byOrderId = new Map<string, MockParentOrder>();
+  const seenDocIds = new Set<string>();
+
+  for (const order of orders) {
+    if (!order || !order.id) continue;
+    // Skip legacy demo entries with no owner
+    if ((order.id === 'ORD-1001' || order.id === 'ORD-1002') && !order.userId && !order.firestoreDocId) {
+      continue;
+    }
+    if (order.firestoreDocId) {
+      if (seenDocIds.has(order.firestoreDocId)) continue;
+      seenDocIds.add(order.firestoreDocId);
+    }
+
+    const existing = byOrderId.get(order.id);
+    if (!existing) {
+      byOrderId.set(order.id, order);
+      continue;
+    }
+
+    // Prefer the authoritative Firestore-backed record, then newest updatedAtMs / createdAtMs, then one with Razorpay payment ID
+    const existingHasDoc = Boolean(existing.firestoreDocId);
+    const nextHasDoc = Boolean(order.firestoreDocId);
+    const existingTime = existing.updatedAtMs ?? existing.createdAtMs ?? 0;
+    const nextTime = order.updatedAtMs ?? order.createdAtMs ?? 0;
+
+    const shouldReplace =
+      (nextHasDoc && !existingHasDoc) ||
+      (nextHasDoc === existingHasDoc && nextTime > existingTime) ||
+      (nextHasDoc === existingHasDoc &&
+        nextTime === existingTime &&
+        Boolean(order.razorpayPaymentId) &&
+        !existing.razorpayPaymentId);
+
+    if (shouldReplace) {
+      byOrderId.set(order.id, order);
+    }
+  }
+
+  return Array.from(byOrderId.values()).sort(
+    (a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0)
+  );
 }
 
 export function loadOrders(): MockParentOrder[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(ORDERS_STORAGE_KEY);
-    if (!raw) {
-      return [];
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return (parsed as MockParentOrder[]).filter((o) => o && !isLegacyMockOrder(o));
-    }
-    return [];
-  } catch {
-    return [];
-  }
+  return [];
 }
 
 export function saveOrders(orders: MockParentOrder[]): void {
@@ -233,6 +292,13 @@ export function buildParentOrderFromCheckout(
           }
         : srv.title;
 
+    const todayShort = formatShortDayMonth(now);
+    const estDays = estimateServiceCompletionDays(srv.categorySlug, srv.slug);
+    const estTeamDate = formatShortDayMonth(addWorkingDays(now.getTime(), 1));
+    const estFinalDateObj = addWorkingDays(now.getTime(), estDays);
+    const estFinalDateShort = formatShortDayMonth(estFinalDateObj);
+    const estFinalDateFull = `${String(estFinalDateObj.getDate()).padStart(2, '0')} ${estFinalDateObj.toLocaleString('en-US', {month: 'short'})} ${estFinalDateObj.getFullYear()}`;
+
     return {
       id: childId,
       parentOrderId: parentId,
@@ -249,6 +315,14 @@ export function buildParentOrderFromCheckout(
         teamProcessing: false,
         finalOutputReady: false,
       },
+      stepDates: {
+        documentsUploaded: todayShort,
+        detailsCompleted: todayShort,
+        paymentCompleted: todayShort,
+        teamProcessing: `Est. ${estTeamDate}`,
+        finalOutputReady: `Est. ${estFinalDateShort}`,
+      },
+      estimatedCompletionDate: estFinalDateFull,
       etaText: {
         en: 'Payment verified · Queued for Bharat Center team review',
         hi: 'भुगतान सत्यापित · भारत सेंटर टीम समीक्षा हेतु कतार में',
@@ -317,7 +391,20 @@ export function applyChildStatusTransition(
         if (child.id !== childOrderId) return child;
         if (child.status === nextStatus) return child;
 
+        const todayShort = formatShortDayMonth(now);
+        const estDays = estimateServiceCompletionDays(child.categorySlug, child.serviceSlug);
+        const estFinalDateObj = addWorkingDays(parent.createdAtMs ?? now.getTime(), estDays);
+        const estFinalShort = formatShortDayMonth(estFinalDateObj);
+        const estFinalFull = `${String(estFinalDateObj.getDate()).padStart(2, '0')} ${estFinalDateObj.toLocaleString('en-US', {month: 'short'})} ${estFinalDateObj.getFullYear()}`;
+
         let nextTracker = {...child.tracker};
+        let nextStepDates = {
+          ...(child.stepDates ?? {}),
+          documentsUploaded: child.stepDates?.documentsUploaded ?? todayShort,
+          detailsCompleted: child.stepDates?.detailsCompleted ?? todayShort,
+          paymentCompleted: child.stepDates?.paymentCompleted ?? todayShort,
+        };
+        let nextEstimatedCompletionDate = child.estimatedCompletionDate ?? estFinalFull;
         let nextEta = child.etaText;
         let nextOutput = child.finalOutputName;
         let eventTitle = {
@@ -335,6 +422,12 @@ export function applyChildStatusTransition(
             teamProcessing: false,
             finalOutputReady: false,
           };
+          nextStepDates = {
+            ...nextStepDates,
+            teamProcessing: `Est. ${formatShortDayMonth(addWorkingDays(now.getTime(), 1))}`,
+            finalOutputReady: `Est. ${estFinalShort}`,
+          };
+          nextEstimatedCompletionDate = estFinalFull;
           nextEta = {
             en: 'Payment verified · Queued for Bharat Center team review',
             hi: 'भुगतान सत्यापित · भारत सेंटर टीम समीक्षा हेतु कतार में',
@@ -345,6 +438,12 @@ export function applyChildStatusTransition(
             teamProcessing: true,
             finalOutputReady: false,
           };
+          nextStepDates = {
+            ...nextStepDates,
+            teamProcessing: todayShort,
+            finalOutputReady: `Est. ${estFinalShort}`,
+          };
+          nextEstimatedCompletionDate = estFinalFull;
           nextEta = {
             en: 'In progress with Bharat Center specialist team',
             hi: 'भारत सेंटर विशेषज्ञ टीम द्वारा प्रोसेसिंग जारी है',
@@ -365,6 +464,15 @@ export function applyChildStatusTransition(
             teamProcessing: true,
             finalOutputReady: true,
           };
+          nextStepDates = {
+            ...nextStepDates,
+            teamProcessing:
+              nextStepDates.teamProcessing && !nextStepDates.teamProcessing.startsWith('Est.')
+                ? nextStepDates.teamProcessing
+                : todayShort,
+            finalOutputReady: todayShort,
+          };
+          nextEstimatedCompletionDate = completedDate;
           nextEta = {
             en: `Completed on ${completedDate}`,
             hi: `${completedDate} को पूर्ण`,
@@ -384,6 +492,8 @@ export function applyChildStatusTransition(
           ...child,
           status: nextStatus,
           tracker: nextTracker,
+          stepDates: nextStepDates,
+          estimatedCompletionDate: nextEstimatedCompletionDate,
           etaText: nextEta,
           finalOutputName: nextOutput,
           adminHandler: nextStatus === 'Pending' ? child.adminHandler : 'owner',
