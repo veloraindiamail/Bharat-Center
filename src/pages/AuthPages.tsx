@@ -241,6 +241,7 @@ export const LoginPage: React.FC = () => {
 
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -332,14 +333,29 @@ export const LoginPage: React.FC = () => {
                 {t.auth.forgotPassword}
               </Link>
             </div>
-            <input
-              id="login-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white ps-3 pe-10 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? t.resetPassword.hidePassword : t.resetPassword.showPassword}
+                title={showPassword ? t.resetPassword.hidePassword : t.resetPassword.showPassword}
+                className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           {error && (
@@ -411,6 +427,7 @@ export const SignupPage: React.FC = () => {
   const [district, setDistrict] = useState('');
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -571,14 +588,29 @@ export const SignupPage: React.FC = () => {
             <label htmlFor="su-password" className="block text-sm font-medium text-slate-800 mb-1">
               {t.auth.password}
             </label>
-            <input
-              id="su-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 characters"
-              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                id="su-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white ps-3 pe-10 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? t.resetPassword.hidePassword : t.resetPassword.showPassword}
+                title={showPassword ? t.resetPassword.hidePassword : t.resetPassword.showPassword}
+                className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Addendum A5: Strict Optional Unchecked-By-Default WhatsApp Opt-In */}
@@ -942,7 +974,11 @@ export const ForgotPasswordPage: React.FC = () => {
       <div className="fintech-card rounded-2xl p-6 sm:p-8 space-y-5">
         <div>
           <h1 className="text-2xl font-bold text-[#0F172A]">{t.resetPassword.title}</h1>
-          <p className="mt-1.5 text-sm text-slate-600">{t.resetPassword.subtitle}</p>
+          {step !== 'success' && (
+            <p className="mt-1.5 text-sm text-slate-600">
+              {step === 'password' ? t.resetPassword.subtitleStep2 : t.resetPassword.subtitle}
+            </p>
+          )}
         </div>
 
         {step === 'phone' && (

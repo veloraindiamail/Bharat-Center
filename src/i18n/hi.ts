@@ -503,6 +503,7 @@ export const hi: TranslationSchema = {
   resetPassword: {
     title: 'पासवर्ड रीसेट करें',
     subtitle: 'नया पासवर्ड सेट करने के लिए अपने रजिस्टर्ड मोबाइल नंबर को 6-अंकों के OTP से सत्यापित करें।',
+    subtitleStep2: 'OTP सत्यापित हो गया। नीचे अपना नया पासवर्ड दर्ज करें।',
     mobileLabel: 'रजिस्टर्ड 10-अंकों का मोबाइल नंबर',
     sendOtpButton: 'रीसेट OTP भेजें',
     sendingOtp: 'OTP भेजा जा रहा है...',

@@ -6,6 +6,7 @@ export const RESET_PASSWORD_A: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'पासवर्ड रीसेट करा',
       subtitle: 'नवीन पासवर्ड सेट करण्यासाठी तुमच्या नोंदणीकृत मोबाईल नंबरची 6-अंकी OTP ने पडताळणी करा.',
+      subtitleStep2: 'OTP पडताळला गेला. खाली तुमचा नवीन पासवर्ड टाका.',
       mobileLabel: 'नोंदणीकृत 10-अंकी मोबाईल नंबर',
       sendOtpButton: 'रीसेट OTP पाठवा',
       sendingOtp: 'OTP पाठवत आहे...',
@@ -46,6 +47,7 @@ export const RESET_PASSWORD_A: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'পাসওয়ার্ড রিসেট করুন',
       subtitle: 'নতুন পাসওয়ার্ড সেট করতে আপনার নিবন্ধিত মোবাইল নম্বরটি 6-সংখ্যার OTP দিয়ে যাচাই করুন।',
+      subtitleStep2: 'OTP যাচাই হয়েছে। নিচে আপনার নতুন পাসওয়ার্ড লিখুন।',
       mobileLabel: 'নিবন্ধিত 10-সংখ্যার মোবাইল নম্বর',
       sendOtpButton: 'রিসেট OTP পাঠান',
       sendingOtp: 'OTP পাঠানো হচ্ছে...',
@@ -86,6 +88,7 @@ export const RESET_PASSWORD_A: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'கடவுச்சொல்லை மீட்டமை',
       subtitle: 'புதிய கடவுச்சொல்லை அமைக்க பதிவு செய்யப்பட்ட மொபைல் எண்ணை 6 இலக்க OTP மூலம் சரிபார்க்கவும்.',
+      subtitleStep2: 'OTP சரிபார்க்கப்பட்டது. கீழே உங்கள் புதிய கடவுச்சொல்லை உள்ளிடவும்.',
       mobileLabel: 'பதிவு செய்யப்பட்ட 10 இலக்க மொபைல் எண்',
       sendOtpButton: 'மீட்டமைப்பு OTP அனுப்பு',
       sendingOtp: 'OTP அனுப்பப்படுகிறது...',
@@ -126,6 +129,7 @@ export const RESET_PASSWORD_A: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'పాస్‌వర్డ్ రీసెట్ చేయండి',
       subtitle: 'కొత్త పాస్‌వర్డ్ సెట్ చేయడానికి మీ రిజిస్టర్డ్ మొబైల్ నంబర్‌ను 6-అంకెల OTP తో ధృవీకరించండి.',
+      subtitleStep2: 'OTP ధృవీకరించబడింది. కింద మీ కొత్త పాస్‌వర్డ్ నమోదు చేయండి.',
       mobileLabel: 'రిజిస్టర్డ్ 10-అంకెల మొబైల్ నంబర్',
       sendOtpButton: 'రీసెట్ OTP పంపండి',
       sendingOtp: 'OTP పంపబడుతోంది...',
@@ -166,6 +170,7 @@ export const RESET_PASSWORD_A: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'પાસવર્ડ રીસેટ કરો',
       subtitle: 'નવો પાસવર્ડ સેટ કરવા માટે તમારા રજિસ્ટર્ડ મોબાઇલ નંબરને 6-અંકના OTP થી ચકાસો.',
+      subtitleStep2: 'OTP ચકાસાઈ ગયો. નીચે તમારો નવો પાસવર્ડ દાખલ કરો.',
       mobileLabel: 'રજિસ્ટર્ડ 10-અંકનો મોબાઇલ નંબર',
       sendOtpButton: 'રીસેટ OTP મોકલો',
       sendingOtp: 'OTP મોકલાઈ રહ્યો છે...',
@@ -206,6 +211,7 @@ export const RESET_PASSWORD_A: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸಿ',
       subtitle: 'ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಸಲು ನಿಮ್ಮ ನೋಂದಾಯಿತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು 6-ಅಂಕಿಯ OTP ಮೂಲಕ ಪರಿಶೀಲಿಸಿ.',
+      subtitleStep2: 'OTP ಪರಿಶೀಲಿಸಲಾಗಿದೆ. ಕೆಳಗೆ ನಿಮ್ಮ ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ.',
       mobileLabel: 'ನೋಂದಾಯಿತ 10-ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ',
       sendOtpButton: 'ರೀಸೆಟ್ OTP ಕಳುಹಿಸಿ',
       sendingOtp: 'OTP ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...',

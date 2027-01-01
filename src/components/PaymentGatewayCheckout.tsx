@@ -36,6 +36,8 @@ interface RazorpayFailureResponse {
   };
 }
 
+type PaymentMethodId = 'upi' | 'card' | 'netbanking' | 'wallet';
+
 interface RazorpayOptions {
   key: string;
   amount: number;
@@ -48,6 +50,7 @@ interface RazorpayOptions {
     name?: string;
     email?: string;
     contact?: string;
+    method?: PaymentMethodId;
   };
   notes?: Record<string, string>;
   theme?: {
@@ -102,6 +105,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId | null>(null);
   const [stage, setStage] = useState<'gateway' | 'verifying' | 'success'>('gateway');
   const [completedOrder, setCompletedOrder] = useState<MockParentOrder | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -174,7 +178,9 @@ export const PaymentGatewayCheckout: React.FC = () => {
     window.scrollTo({top: 0, behavior: 'smooth'});
   }, [stage]);
 
-  const handlePayWithRazorpay = async () => {
+  const handlePayWithRazorpay = async (preferredMethod?: PaymentMethodId | null) => {
+    if (isCreatingOrder) return;
+    const methodToUse = preferredMethod ?? selectedMethod ?? undefined;
     setPaymentError(null);
     setToastMessage(null);
 
@@ -241,6 +247,7 @@ export const PaymentGatewayCheckout: React.FC = () => {
           name: resolvedCustomerName,
           email: resolvedCustomerEmail,
           contact: prefillContact,
+          ...(methodToUse ? {method: methodToUse} : {}),
         },
         notes: {
           service: primaryServiceName.slice(0, 120),
@@ -592,22 +599,45 @@ export const PaymentGatewayCheckout: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
-            <Smartphone className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
-            <span className="text-[11px] font-semibold text-[#0D2554]">{t.checkout.upiQr}</span>
-          </div>
-          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
-            <CreditCard className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
-            <span className="text-[11px] font-semibold text-[#0D2554]">{t.checkout.cards}</span>
-          </div>
-          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
-            <Landmark className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
-            <span className="text-[11px] font-semibold text-[#0D2554]">{t.checkout.netbanking}</span>
-          </div>
-          <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-3 text-center">
-            <Wallet className="h-4.5 w-4.5 text-[#1662D4]" aria-hidden="true" />
-            <span className="text-[11px] font-semibold text-[#0D2554]">{t.checkout.wallets}</span>
-          </div>
+          {(
+            [
+              {id: 'upi', label: t.checkout.upiQr, Icon: Smartphone},
+              {id: 'card', label: t.checkout.cards, Icon: CreditCard},
+              {id: 'netbanking', label: t.checkout.netbanking, Icon: Landmark},
+              {id: 'wallet', label: t.checkout.wallets, Icon: Wallet},
+            ] as const
+          ).map(({id, label, Icon}) => {
+            const isSelected = selectedMethod === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={isCreatingOrder}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  setSelectedMethod(id);
+                  void handlePayWithRazorpay(id);
+                }}
+                className={`relative flex flex-col items-center justify-center gap-1.5 rounded-xl border px-2.5 py-3 text-center transition-all cursor-pointer active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed ${
+                  isSelected
+                    ? 'border-[#1662D4] bg-blue-50/90 ring-2 ring-[#1662D4]/25 shadow-sm'
+                    : 'border-slate-200 bg-slate-50/70 hover:border-[#1662D4]/60 hover:bg-blue-50/50'
+                }`}
+              >
+                <Icon
+                  className={`h-4.5 w-4.5 ${isSelected ? 'text-[#124FAD]' : 'text-[#1662D4]'}`}
+                  aria-hidden="true"
+                />
+                <span
+                  className={`text-[11px] font-semibold ${
+                    isSelected ? 'text-[#124FAD]' : 'text-[#0D2554]'
+                  }`}
+                >
+                  {label}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {(resolvedCustomerName || resolvedCustomerEmail || prefillContact) && (

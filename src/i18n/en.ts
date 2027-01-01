@@ -501,6 +501,7 @@ export const en = {
   resetPassword: {
     title: 'Reset Password',
     subtitle: 'Verify your registered mobile number with a 6-digit OTP to set a new password.',
+    subtitleStep2: 'OTP verified. Enter your new password below.',
     mobileLabel: 'Registered 10-Digit Mobile Number',
     sendOtpButton: 'Send Reset OTP',
     sendingOtp: 'Sending OTP...',

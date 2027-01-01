@@ -6,6 +6,7 @@ export const RESET_PASSWORD_B: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'പാസ്‌വേഡ് പുനഃസജ്ജമാക്കുക',
       subtitle: 'പുതിയ പാസ്‌വേഡ് സജ്ജമാക്കാൻ രജിസ്റ്റർ ചെയ്ത മൊബൈൽ നമ്പർ 6-അക്ക OTP ഉപയോഗിച്ച് സ്ഥിരീകരിക്കുക.',
+      subtitleStep2: 'OTP സ്ഥിരീകരിച്ചു. താഴെ നിങ്ങളുടെ പുതിയ പാസ്‌വേഡ് നൽകുക.',
       mobileLabel: 'രജിസ്റ്റർ ചെയ്ത 10-അക്ക മൊബൈൽ നമ്പർ',
       sendOtpButton: 'റീസെറ്റ് OTP അയയ്ക്കുക',
       sendingOtp: 'OTP അയയ്ക്കുന്നു...',
@@ -46,6 +47,7 @@ export const RESET_PASSWORD_B: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'ਪਾਸਵਰਡ ਰੀਸੈਟ ਕਰੋ',
       subtitle: 'ਨਵਾਂ ਪਾਸਵਰਡ ਸੈੱਟ ਕਰਨ ਲਈ ਆਪਣੇ ਰਜਿਸਟਰਡ ਮੋਬਾਈਲ ਨੰਬਰ ਨੂੰ 6-ਅੰਕਾਂ ਦੇ OTP ਨਾਲ ਤਸਦੀਕ ਕਰੋ।',
+      subtitleStep2: 'OTP ਤਸਦੀਕ ਹੋ ਗਿਆ। ਹੇਠਾਂ ਆਪਣਾ ਨਵਾਂ ਪਾਸਵਰਡ ਦਰਜ ਕਰੋ।',
       mobileLabel: 'ਰਜਿਸਟਰਡ 10-ਅੰਕਾਂ ਦਾ ਮੋਬਾਈਲ ਨੰਬਰ',
       sendOtpButton: 'ਰੀਸੈਟ OTP ਭੇਜੋ',
       sendingOtp: 'OTP ਭੇਜਿਆ ਜਾ ਰਿਹਾ ਹੈ...',
@@ -86,6 +88,7 @@ export const RESET_PASSWORD_B: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'ପାସୱାର୍ଡ ରିସେଟ୍ କରନ୍ତୁ',
       subtitle: 'ନୂଆ ପାସୱାର୍ଡ ସେଟ୍ କରିବାକୁ ଆପଣଙ୍କ ପଞ୍ଜୀକୃତ ମୋବାଇଲ୍ ନମ୍ବରକୁ 6-ଅଙ୍କ OTP ଦ୍ୱାରା ଯାଞ୍ଚ କରନ୍ତୁ।',
+      subtitleStep2: 'OTP ଯାଞ୍ଚ ହେଲା। ତଳେ ଆପଣଙ୍କ ନୂଆ ପାସୱାର୍ଡ ଦିଅନ୍ତୁ।',
       mobileLabel: 'ପଞ୍ଜୀକୃତ 10-ଅଙ୍କ ମୋବାଇଲ୍ ନମ୍ବର',
       sendOtpButton: 'ରିସେଟ୍ OTP ପଠାନ୍ତୁ',
       sendingOtp: 'OTP ପଠାଯାଉଛି...',
@@ -126,6 +129,7 @@ export const RESET_PASSWORD_B: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'পাছৱৰ্ড ৰিছেট কৰক',
       subtitle: 'নতুন পাছৱৰ্ড ছেট কৰিবলৈ আপোনাৰ পঞ্জীয়নভুক্ত মোবাইল নম্বৰ ৬-অংকৰ OTP-ৰ দ্বাৰা যাচাই কৰক।',
+      subtitleStep2: 'OTP যাচাই হ\'ল। তলত আপোনাৰ নতুন পাছৱৰ্ড দিয়ক।',
       mobileLabel: 'পঞ্জীয়নভুক্ত ১০-অংকৰ মোবাইল নম্বৰ',
       sendOtpButton: 'ৰিছেট OTP পঠিয়াওক',
       sendingOtp: 'OTP পঠিয়াই থকা হৈছে...',
@@ -166,6 +170,7 @@ export const RESET_PASSWORD_B: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'پاس ورڈ ری سیٹ کریں',
       subtitle: 'نیا پاس ورڈ سیٹ کرنے کے لیے اپنے رجسٹرڈ موبائل نمبر کی 6 ہندسوں کے OTP سے تصدیق کریں۔',
+      subtitleStep2: 'OTP کی تصدیق ہو گئی۔ نیچے اپنا نیا پاس ورڈ درج کریں۔',
       mobileLabel: 'رجسٹرڈ 10 ہندسوں کا موبائل نمبر',
       sendOtpButton: 'ری سیٹ OTP بھیجیں',
       sendingOtp: 'OTP بھیجا جا رہا ہے...',
@@ -206,6 +211,7 @@ export const RESET_PASSWORD_B: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'पासवर्ड रीसेट करू',
       subtitle: 'नव पासवर्ड सेट करबाक लेल अपन रजिस्टर्ड मोबाइल नंबर 6-अंकक OTP सँ सत्यापित करू।',
+      subtitleStep2: 'OTP सत्यापित भ गेल। नीचाँ अपन नव पासवर्ड दर्ज करू।',
       mobileLabel: 'रजिस्टर्ड 10-अंकक मोबाइल नंबर',
       sendOtpButton: 'रीसेट OTP पठाउ',
       sendingOtp: 'OTP पठा रहल छी...',
@@ -246,6 +252,7 @@ export const RESET_PASSWORD_B: Partial<Record<Locale, DeepPartial<TranslationSch
     resetPassword: {
       title: 'पासवर्ड रीसेट करात',
       subtitle: 'नवो पासवर्ड सेट करपाक तुमच्या नोंदणीकृत मोबायल नंबरची 6-अंकी OTP न तपासून घ्या.',
+      subtitleStep2: 'OTP तपासलो. सकयल तुमचो नवो पासवर्ड घालात.',
       mobileLabel: 'नोंदणीकृत 10-अंकी मोबायल नंबर',
       sendOtpButton: 'रीसेट OTP धाडात',
       sendingOtp: 'OTP धाडटा...',
