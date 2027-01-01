@@ -1,33 +1,26 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Link, useParams} from 'react-router-dom';
+import React, {useMemo, useState} from 'react';
+import {Link, useNavigate, useParams} from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Calendar,
   CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Clock,
   Download,
   FileText,
-  List,
   ListFilter,
   LogIn,
-  MapPin,
   Package,
   Receipt,
   RotateCcw,
-  Search,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
   type MockChildServiceOrder,
   type MockParentOrder,
-  type OrderStatus,
 } from '../data/mockPreviewData';
-import type {CategorySlug} from '../data/mockCatalogue';
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
 import {FiveStepHorizontalTracker} from '../components/FiveStepHorizontalTracker';
@@ -188,190 +181,29 @@ export const CustomerDashboardHome: React.FC = () => {
   );
 };
 
-type OrderFilterTab = 'all' | 'pending' | 'processing' | 'completed' | 'rejected';
+type OrderFilterTab = 'all' | 'active' | 'completed';
 
-function matchesOrderTab(child: MockChildServiceOrder, tab: OrderFilterTab): boolean {
-  if (tab === 'all') return true;
-  if (tab === 'pending') {
-    return ['Draft', 'Payment Pending', 'Pending', 'Need Information'].includes(child.status);
-  }
-  if (tab === 'processing') {
-    return ['Submitted', 'Under Review', 'Processing', 'External Processing'].includes(child.status);
-  }
-  if (tab === 'completed') return child.status === 'Completed';
-  return ['Rejected / Unable to Process', 'Cancelled'].includes(child.status);
+function isOrderCompleted(parent: MockParentOrder): boolean {
+  return (
+    parent.children.length > 0 &&
+    parent.children.every((child) => child.status === 'Completed')
+  );
 }
 
-/**
- * Crisp royal-blue outline line-art icons inside pale ice-blue rounded squares,
- * matching the Bharat Center Orders reference image.
- */
-const OrderOutlineTileIcon: React.FC<{
-  kind: 'parent' | 'pan-card' | 'voter-id' | 'gst' | 'passport' | 'pf-epfo';
-}> = ({kind}) => {
+function isOrderCancelled(parent: MockParentOrder): boolean {
   return (
-    <div
-      aria-hidden="true"
-      className="flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl border border-[#E1EDFF] bg-[#EEF5FF]"
-    >
-      {kind === 'parent' && (
-        <svg viewBox="0 0 36 36" fill="none" className="h-7 w-7">
-          <path
-            d="M9 6.5C9 5.67 9.67 5 10.5 5H20.5L26 10.5V27.5C26 28.33 25.33 29 24.5 29H10.5C9.67 29 9 28.33 9 27.5V6.5Z"
-            stroke="#1662D4"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-          />
-          <path d="M20.5 5V10.5H26" stroke="#1662D4" strokeWidth="1.75" strokeLinejoin="round" />
-          <path d="M13 14H20" stroke="#1662D4" strokeWidth="1.75" strokeLinecap="round" />
-          <path d="M13 18H18.5" stroke="#1662D4" strokeWidth="1.75" strokeLinecap="round" />
-          <path d="M13 22H16.5" stroke="#1662D4" strokeWidth="1.75" strokeLinecap="round" />
-          <circle cx="25.5" cy="25.5" r="5.5" fill="#EEF5FF" stroke="#1662D4" strokeWidth="1.75" />
-          <path
-            d="M25.5 22.8V25.7L27.4 26.8"
-            stroke="#1662D4"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
-
-      {kind === 'pan-card' && (
-        <svg viewBox="0 0 36 36" fill="none" className="h-7 w-7">
-          <path
-            d="M8.5 6.5C8.5 5.67 9.17 5 10 5H20L25.5 10.5V27C25.5 27.83 24.83 28.5 24 28.5H10C9.17 28.5 8.5 27.83 8.5 27V6.5Z"
-            stroke="#1662D4"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-          />
-          <path d="M20 5V10.5H25.5" stroke="#1662D4" strokeWidth="1.75" strokeLinejoin="round" />
-          <path d="M12.5 14H19.5" stroke="#1662D4" strokeWidth="1.75" strokeLinecap="round" />
-          <path d="M12.5 18H17.5" stroke="#1662D4" strokeWidth="1.75" strokeLinecap="round" />
-          <path d="M12.5 22H16" stroke="#1662D4" strokeWidth="1.75" strokeLinecap="round" />
-          <circle cx="25.2" cy="25.2" r="5.8" fill="#EEF5FF" />
-          <path
-            d="M29.2 23.6A4.5 4.5 0 0 0 21.3 23.3M21.2 26.8A4.5 4.5 0 0 0 29.1 27.1"
-            stroke="#1662D4"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-          <path d="M27.4 23.6H29.6V21.4" stroke="#1662D4" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M23 26.8H20.8V29" stroke="#1662D4" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )}
-
-      {kind === 'voter-id' && (
-        <svg viewBox="0 0 36 36" fill="none" className="h-7 w-7">
-          <rect
-            x="4.5"
-            y="8.5"
-            width="25"
-            height="18"
-            rx="2.5"
-            stroke="#1662D4"
-            strokeWidth="1.75"
-          />
-          <path d="M4.5 13H29.5" stroke="#1662D4" strokeWidth="1.5" />
-          <circle cx="11" cy="18.2" r="2.2" stroke="#1662D4" strokeWidth="1.6" />
-          <path
-            d="M7.6 23.8C8.2 21.8 9.5 21 11 21C12.5 21 13.8 21.8 14.4 23.8"
-            stroke="#1662D4"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-          <path d="M17.5 17.2H25.5" stroke="#1662D4" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M17.5 20.6H24" stroke="#1662D4" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M17.5 23.8H21.5" stroke="#1662D4" strokeWidth="1.6" strokeLinecap="round" />
-          <circle cx="28" cy="26" r="4.6" fill="#EEF5FF" stroke="#84CC16" strokeWidth="1.7" />
-          <path
-            d="M26 26L27.4 27.4L30.2 24.6"
-            stroke="#65A30D"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
-
-      {kind === 'passport' && (
-        <svg viewBox="0 0 36 36" fill="none" className="h-7 w-7">
-          <path
-            d="M11 8.5L26.5 6.5C27.3 6.4 28 7 28 7.8V26.2C28 27 27.4 27.6 26.6 27.7L24 28"
-            stroke="#1662D4"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <rect
-            x="8"
-            y="8.5"
-            width="16.5"
-            height="21.5"
-            rx="2"
-            fill="#EEF5FF"
-            stroke="#1662D4"
-            strokeWidth="1.75"
-          />
-          <circle cx="16.25" cy="18.2" r="4.8" stroke="#1662D4" strokeWidth="1.5" />
-          <ellipse cx="16.25" cy="18.2" rx="2.1" ry="4.7" stroke="#1662D4" strokeWidth="1.35" />
-          <path d="M11.6 18.2H20.9" stroke="#1662D4" strokeWidth="1.35" />
-          <path d="M12.5 25.8H20" stroke="#1662D4" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      )}
-
-      {kind === 'pf-epfo' && (
-        <svg viewBox="0 0 36 36" fill="none" className="h-7 w-7">
-          <path
-            d="M18 5.5L28 9.2V18.2C28 24.2 23.8 28.6 18 30.8C12.2 28.6 8 24.2 8 18.2V9.2L18 5.5Z"
-            stroke="#1662D4"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-          />
-          <text
-            x="18"
-            y="21"
-            textAnchor="middle"
-            fill="#1662D4"
-            fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
-            fontWeight="800"
-            fontSize="8.5"
-            letterSpacing="0.02em"
-          >
-            EPF
-          </text>
-        </svg>
-      )}
-
-      {kind === 'gst' && (
-        <svg viewBox="0 0 36 36" fill="none" className="h-7 w-7">
-          <rect
-            x="8"
-            y="5.5"
-            width="20"
-            height="25"
-            rx="2.5"
-            stroke="#1662D4"
-            strokeWidth="1.75"
-          />
-          <text
-            x="18"
-            y="16.2"
-            textAnchor="middle"
-            fill="#1662D4"
-            fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
-            fontWeight="800"
-            fontSize="7.8"
-          >
-            GST
-          </text>
-          <path d="M12 20.5H24" stroke="#1662D4" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M12 24.5H20" stroke="#1662D4" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-      )}
-    </div>
+    parent.children.length > 0 &&
+    parent.children.every((child) =>
+      ['Rejected / Unable to Process', 'Cancelled'].includes(child.status)
+    )
   );
-};
+}
+
+function matchesParentOrderTab(parent: MockParentOrder, tab: OrderFilterTab): boolean {
+  if (tab === 'all') return true;
+  if (tab === 'completed') return isOrderCompleted(parent);
+  return !isOrderCompleted(parent) && !isOrderCancelled(parent);
+}
 
 const PaymentStatusBadge: React.FC<{
   paymentStatus: MockParentOrder['paymentStatus'] | string;
@@ -410,153 +242,285 @@ const PaymentStatusBadge: React.FC<{
   );
 };
 
-function toCategorySlug(slug: string): CategorySlug {
-  if (
-    slug === 'pan-card' ||
-    slug === 'voter-id' ||
-    slug === 'passport' ||
-    slug === 'pf-epfo' ||
-    slug === 'gst'
-  ) {
-    return slug;
-  }
-  return 'pan-card';
+interface OrderUiLabels {
+  all: string;
+  active: string;
+  completed: string;
+  serviceMany: string;
+  receipt: string;
+  activityTimeline: string;
+  submittedDocuments: string;
+  applicationDetails: string;
+  noEventsYet: string;
+  noDocsYet: string;
+  servicesLabel: string;
+  paymentRefLabel: string;
+  privacyNote: string;
+  cancelledLabel: string;
+  closeReceipt: string;
 }
 
-function getChildEdgeColor(status: OrderStatus): string {
-  if (['Rejected / Unable to Process', 'Cancelled'].includes(status)) return 'bg-[#DC2626]';
-  if (['Pending', 'Need Information', 'Payment Pending', 'Draft'].includes(status)) return 'bg-[#F59E0B]';
-  return 'bg-[#1662D4]';
-}
-
-function getChildDateLabel(child: MockChildServiceOrder, parentCreatedAt: string): string {
-  const latestEvent = child.timeline[child.timeline.length - 1];
-  if (latestEvent?.timestamp) {
-    return latestEvent.timestamp;
-  }
-  return parentCreatedAt;
-}
-
-const ORDER_CARD_LABELS: Record<
-  string,
-  {
-    serviceOne: string;
-    serviceMany: string;
-    viewTrack: string;
-    hideDetails: string;
-    orderReceipt: string;
-  }
-> = {
+const ORDER_UI_LABELS: Record<string, OrderUiLabels> = {
   en: {
-    serviceOne: 'Service',
+    all: 'All',
+    active: 'Active',
+    completed: 'Completed',
     serviceMany: 'Services',
-    viewTrack: 'View Details / Track Order',
-    hideDetails: 'Hide Details',
-    orderReceipt: 'Order Receipt',
+    receipt: 'Receipt',
+    activityTimeline: 'Activity Timeline',
+    submittedDocuments: 'Submitted Documents',
+    applicationDetails: 'Submitted Details',
+    noEventsYet: 'Updates will appear here as your order progresses.',
+    noDocsYet: 'No documents attached yet.',
+    servicesLabel: 'Services',
+    paymentRefLabel: 'Payment Ref',
+    privacyNote: 'Your uploaded documents stay private and accessible only to you and our processing team.',
+    cancelledLabel: 'Cancelled',
+    closeReceipt: 'Close',
   },
   hi: {
-    serviceOne: 'सेवा',
+    all: 'सभी',
+    active: 'सक्रिय',
+    completed: 'पूर्ण',
     serviceMany: 'सेवाएँ',
-    viewTrack: 'विवरण देखें / ऑर्डर ट्रैक करें',
-    hideDetails: 'विवरण छिपाएँ',
-    orderReceipt: 'ऑर्डर रसीद',
+    receipt: 'रसीद',
+    activityTimeline: 'गतिविधि समयरेखा',
+    submittedDocuments: 'जमा किए गए दस्तावेज़',
+    applicationDetails: 'जमा विवरण',
+    noEventsYet: 'ऑर्डर आगे बढ़ने पर अपडेट यहाँ दिखाई देंगे।',
+    noDocsYet: 'अभी कोई दस्तावेज़ संलग्न नहीं है।',
+    servicesLabel: 'सेवाएँ',
+    paymentRefLabel: 'भुगतान संदर्भ',
+    privacyNote: 'आपके अपलोड किए गए दस्तावेज़ सुरक्षित और निजी रहते हैं।',
+    cancelledLabel: 'रद्द',
+    closeReceipt: 'बंद करें',
   },
   mr: {
-    serviceOne: 'सेवा',
+    all: 'सर्व',
+    active: 'सक्रिय',
+    completed: 'पूर्ण',
     serviceMany: 'सेवा',
-    viewTrack: 'तपशील पहा / ऑर्डर ट्रॅक करा',
-    hideDetails: 'तपशील लपवा',
-    orderReceipt: 'ऑर्डर पावती',
+    receipt: 'पावती',
+    activityTimeline: 'हालचाल वेळरेषा',
+    submittedDocuments: 'सादर केलेली कागदपत्रे',
+    applicationDetails: 'सादर तपशील',
+    noEventsYet: 'ऑर्डर पुढे सरकल्यावर अपडेट येथे दिसतील.',
+    noDocsYet: 'अद्याप कोणतेही कागदपत्र जोडलेले नाही.',
+    servicesLabel: 'सेवा',
+    paymentRefLabel: 'पेमेंट संदर्भ',
+    privacyNote: 'तुमची अपलोड केलेली कागदपत्रे सुरक्षित आणि खाजगी राहतात.',
+    cancelledLabel: 'रद्द',
+    closeReceipt: 'बंद करा',
   },
   bn: {
-    serviceOne: 'পরিষেবা',
+    all: 'সব',
+    active: 'সক্রিয়',
+    completed: 'সম্পন্ন',
     serviceMany: 'পরিষেবা',
-    viewTrack: 'বিস্তারিত দেখুন / অর্ডার ট্র্যাক করুন',
-    hideDetails: 'বিস্তারিত লুকান',
-    orderReceipt: 'অর্ডার রসিদ',
+    receipt: 'রসিদ',
+    activityTimeline: 'কার্যকলাপ সময়রেখা',
+    submittedDocuments: 'জমা দেওয়া নথি',
+    applicationDetails: 'জমা দেওয়া তথ্য',
+    noEventsYet: 'অর্ডার এগোলে আপডেট এখানে দেখা যাবে।',
+    noDocsYet: 'এখনও কোনো নথি যুক্ত করা হয়নি।',
+    servicesLabel: 'পরিষেবা',
+    paymentRefLabel: 'পেমেন্ট রেফারেন্স',
+    privacyNote: 'আপনার আপলোড করা নথি নিরাপদ ও গোপন রাখা হয়।',
+    cancelledLabel: 'বাতিল',
+    closeReceipt: 'বন্ধ করুন',
   },
   ta: {
-    serviceOne: 'சேவை',
+    all: 'அனைத்தும்',
+    active: 'செயலில்',
+    completed: 'முடிந்தது',
     serviceMany: 'சேவைகள்',
-    viewTrack: 'விவரங்கள் / ஆர்டரைக் கண்காணிக்கவும்',
-    hideDetails: 'விவரங்களை மறை',
-    orderReceipt: 'ஆர்டர் ரசீது',
+    receipt: 'ரசீது',
+    activityTimeline: 'செயல்பாட்டு காலவரிசை',
+    submittedDocuments: 'சமர்ப்பித்த ஆவணங்கள்',
+    applicationDetails: 'சமர்ப்பித்த விவரங்கள்',
+    noEventsYet: 'ஆர்டர் முன்னேறும் போது புதுப்பிப்புகள் இங்கே தோன்றும்.',
+    noDocsYet: 'ஆவணங்கள் எதுவும் இணைக்கப்படவில்லை.',
+    servicesLabel: 'சேவைகள்',
+    paymentRefLabel: 'கட்டண குறிப்பு',
+    privacyNote: 'உங்கள் ஆவணங்கள் பாதுகாப்பாகவும் தனிப்பட்டதாகவும் வைக்கப்படுகின்றன.',
+    cancelledLabel: 'ரத்து',
+    closeReceipt: 'மூடு',
   },
   te: {
-    serviceOne: 'సేవ',
+    all: 'అన్నీ',
+    active: 'యాక్టివ్',
+    completed: 'పూర్తయింది',
     serviceMany: 'సేవలు',
-    viewTrack: 'వివరాలు / ఆర్డర్ ట్రాక్ చేయండి',
-    hideDetails: 'వివరాలు దాచండి',
-    orderReceipt: 'ఆర్డర్ రసీదు',
+    receipt: 'రసీదు',
+    activityTimeline: 'కార్యకలాపాల టైమ్‌లైన్',
+    submittedDocuments: 'సమర్పించిన పత్రాలు',
+    applicationDetails: 'సమర్పించిన వివరాలు',
+    noEventsYet: 'ఆర్డర్ పురోగమిస్తున్న కొద్దీ అప్‌డేట్లు ఇక్కడ కనిపిస్తాయి.',
+    noDocsYet: 'ఇంకా పత్రాలు జత చేయబడలేదు.',
+    servicesLabel: 'సేవలు',
+    paymentRefLabel: 'చెల్లింపు రిఫరెన్స్',
+    privacyNote: 'మీ అప్‌లోడ్ చేసిన పత్రాలు సురక్షితంగా మరియు గోప్యంగా ఉంటాయి.',
+    cancelledLabel: 'రద్దు',
+    closeReceipt: 'మూసివేయి',
   },
   gu: {
-    serviceOne: 'સેવા',
+    all: 'બધા',
+    active: 'સક્રિય',
+    completed: 'પૂર્ણ',
     serviceMany: 'સેવાઓ',
-    viewTrack: 'વિગતો જુઓ / ઓર્ડર ટ્રેક કરો',
-    hideDetails: 'વિગતો છુપાવો',
-    orderReceipt: 'ઓર્ડર રસીદ',
+    receipt: 'રસીદ',
+    activityTimeline: 'પ્રવૃત્તિ સમયરેખા',
+    submittedDocuments: 'સબમિટ કરેલા દસ્તાવેજો',
+    applicationDetails: 'સબમિટ કરેલી વિગતો',
+    noEventsYet: 'ઓર્ડર આગળ વધતા અપડેટ્સ અહીં દેખાશે.',
+    noDocsYet: 'હજી કોઈ દસ્તાવેજ જોડેલ નથી.',
+    servicesLabel: 'સેવાઓ',
+    paymentRefLabel: 'ચુકવણી સંદર્ભ',
+    privacyNote: 'તમારા અપલોડ કરેલા દસ્તાવેજો સુરક્ષિત અને ખાનગી રહે છે.',
+    cancelledLabel: 'રદ',
+    closeReceipt: 'બંધ કરો',
   },
   kn: {
-    serviceOne: 'ಸೇವೆ',
+    all: 'ಎಲ್ಲಾ',
+    active: 'ಸಕ್ರಿಯ',
+    completed: 'ಪೂರ್ಣಗೊಂಡಿದೆ',
     serviceMany: 'ಸೇವೆಗಳು',
-    viewTrack: 'ವಿವರಗಳು / ಆರ್ಡರ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ',
-    hideDetails: 'ವಿವರಗಳನ್ನು ಮರೆಮಾಡಿ',
-    orderReceipt: 'ಆರ್ಡರ್ ರಸೀದಿ',
+    receipt: 'ರಸೀದಿ',
+    activityTimeline: 'ಚಟುವಟಿಕೆ ಟೈಮ್‌ಲೈನ್',
+    submittedDocuments: 'ಸಲ್ಲಿಸಿದ ದಾಖಲೆಗಳು',
+    applicationDetails: 'ಸಲ್ಲಿಸಿದ ವಿವರಗಳು',
+    noEventsYet: 'ಆರ್ಡರ್ ಮುಂದುವರಿದಂತೆ ನವೀಕರಣಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.',
+    noDocsYet: 'ಇನ್ನೂ ಯಾವುದೇ ದಾಖಲೆ ಜೋಡಿಸಿಲ್ಲ.',
+    servicesLabel: 'ಸೇವೆಗಳು',
+    paymentRefLabel: 'ಪಾವತಿ ಉಲ್ಲೇಖ',
+    privacyNote: 'ನಿಮ್ಮ ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ದಾಖಲೆಗಳು ಸುರಕ್ಷಿತವಾಗಿರುತ್ತವೆ.',
+    cancelledLabel: 'ರದ್ದು',
+    closeReceipt: 'ಮುಚ್ಚಿ',
   },
   ml: {
-    serviceOne: 'സേവനം',
+    all: 'എല്ലാം',
+    active: 'സജീവം',
+    completed: 'പൂർത്തിയായി',
     serviceMany: 'സേവനങ്ങൾ',
-    viewTrack: 'വിവരങ്ങൾ / ഓർഡർ ട്രാക്ക് ചെയ്യുക',
-    hideDetails: 'വിവരങ്ങൾ മറയ്ക്കുക',
-    orderReceipt: 'ഓർഡർ രസീത്',
+    receipt: 'രസീത്',
+    activityTimeline: 'പ്രവർത്തന സമയരേഖ',
+    submittedDocuments: 'സമർപ്പിച്ച രേഖകൾ',
+    applicationDetails: 'സമർപ്പിച്ച വിവരങ്ങൾ',
+    noEventsYet: 'ഓർഡർ പുരോഗമിക്കുമ്പോൾ അപ്ഡേറ്റുകൾ ഇവിടെ കാണാം.',
+    noDocsYet: 'രേഖകളൊന്നും ചേർത്തിട്ടില്ല.',
+    servicesLabel: 'സേവനങ്ങൾ',
+    paymentRefLabel: 'പേയ്‌മെന്റ് റഫറൻസ്',
+    privacyNote: 'നിങ്ങൾ അപ്‌ലോഡ് ചെയ്ത രേഖകൾ സുരക്ഷിതവും സ്വകാര്യവുമാണ്.',
+    cancelledLabel: 'റദ്ദാക്കി',
+    closeReceipt: 'അടയ്ക്കുക',
   },
   pa: {
-    serviceOne: 'ਸੇਵਾ',
+    all: 'ਸਾਰੇ',
+    active: 'ਸਰਗਰਮ',
+    completed: 'ਮੁਕੰਮਲ',
     serviceMany: 'ਸੇਵਾਵਾਂ',
-    viewTrack: 'ਵੇਰਵੇ / ਆਰਡਰ ਟਰੈਕ ਕਰੋ',
-    hideDetails: 'ਵੇਰਵੇ ਲੁਕਾਓ',
-    orderReceipt: 'ਆਰਡਰ ਰਸੀਦ',
+    receipt: 'ਰਸੀਦ',
+    activityTimeline: 'ਗਤੀਵਿਧੀ ਸਮਾਂ-ਰੇਖਾ',
+    submittedDocuments: 'ਜਮ੍ਹਾਂ ਕੀਤੇ ਦਸਤਾਵੇਜ਼',
+    applicationDetails: 'ਜਮ੍ਹਾਂ ਵੇਰਵੇ',
+    noEventsYet: 'ਆਰਡਰ ਅੱਗੇ ਵਧਣ ਤੇ ਅੱਪਡੇਟ ਇੱਥੇ ਦਿਖਣਗੇ।',
+    noDocsYet: 'ਹਾਲੇ ਕੋਈ ਦਸਤਾਵੇਜ਼ ਨਹੀਂ ਜੋੜਿਆ ਗਿਆ।',
+    servicesLabel: 'ਸੇਵਾਵਾਂ',
+    paymentRefLabel: 'ਭੁਗਤਾਨ ਹਵਾਲਾ',
+    privacyNote: 'ਤੁਹਾਡੇ ਅੱਪਲੋਡ ਕੀਤੇ ਦਸਤਾਵੇਜ਼ ਸੁਰੱਖਿਅਤ ਅਤੇ ਨਿੱਜੀ ਰਹਿੰਦੇ ਹਨ।',
+    cancelledLabel: 'ਰੱਦ',
+    closeReceipt: 'ਬੰਦ ਕਰੋ',
   },
   or: {
-    serviceOne: 'ସେବା',
+    all: 'ସମସ୍ତ',
+    active: 'ସକ୍ରିୟ',
+    completed: 'ସମ୍ପୂର୍ଣ୍ଣ',
     serviceMany: 'ସେବାଗୁଡ଼ିକ',
-    viewTrack: 'ବିବରଣୀ / ଅର୍ଡର ଟ୍ରାକ୍ କରନ୍ତୁ',
-    hideDetails: 'ବିବରଣୀ ଲୁଚାନ୍ତୁ',
-    orderReceipt: 'ଅର୍ଡର ରସିଦ',
+    receipt: 'ରସିଦ',
+    activityTimeline: 'କାର୍ଯ୍ୟକଳାପ ସମୟରେଖା',
+    submittedDocuments: 'ଦାଖଲ ନଥିପତ୍ର',
+    applicationDetails: 'ଦାଖଲ ବିବରଣୀ',
+    noEventsYet: 'ଅର୍ଡର ଆଗକୁ ବଢ଼ିଲେ ଅପଡେଟ୍ ଏଠାରେ ଦେଖାଯିବ।',
+    noDocsYet: 'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ନଥି ଯୋଡ଼ାଯାଇ ନାହିଁ।',
+    servicesLabel: 'ସେବାଗୁଡ଼ିକ',
+    paymentRefLabel: 'ପେମେଣ୍ଟ ରେଫରେନ୍ସ',
+    privacyNote: 'ଆପଣଙ୍କ ଅପଲୋଡ୍ ନଥିପତ୍ର ସୁରକ୍ଷିତ ଓ ବ୍ୟକ୍ତିଗତ ରହେ।',
+    cancelledLabel: 'ବାତିଲ',
+    closeReceipt: 'ବନ୍ଦ କରନ୍ତୁ',
   },
   as: {
-    serviceOne: 'সেৱা',
+    all: 'সকলো',
+    active: 'সক্ৰিয়',
+    completed: 'সম্পূৰ্ণ',
     serviceMany: 'সেৱাসমূহ',
-    viewTrack: 'বিৱৰণ / অৰ্ডাৰ ট্ৰেক কৰক',
-    hideDetails: 'বিৱৰণ লুকুৱাওক',
-    orderReceipt: 'অৰ্ডাৰ ৰছিদ',
+    receipt: 'ৰছিদ',
+    activityTimeline: 'কাৰ্যকলাপ সময়ৰেখা',
+    submittedDocuments: 'জমা দিয়া নথি',
+    applicationDetails: 'জমা দিয়া বিৱৰণ',
+    noEventsYet: 'অৰ্ডাৰ আগবাঢ়িলে আপডেট ইয়াত দেখা যাব।',
+    noDocsYet: 'এতিয়ালৈকে কোনো নথি সংলগ্ন হোৱা নাই।',
+    servicesLabel: 'সেৱাসমূহ',
+    paymentRefLabel: 'পেমেণ্ট ৰেফাৰেন্স',
+    privacyNote: 'আপোনাৰ আপলোড কৰা নথিসমূহ সুৰক্ষিত আৰু ব্যক্তিগত।',
+    cancelledLabel: 'বাতিল',
+    closeReceipt: 'বন্ধ কৰক',
   },
   ur: {
-    serviceOne: 'سروس',
+    all: 'سب',
+    active: 'فعال',
+    completed: 'مکمل',
     serviceMany: 'خدمات',
-    viewTrack: 'تفصیلات / آرڈر ٹریک کریں',
-    hideDetails: 'تفصیلات چھپائیں',
-    orderReceipt: 'آرڈر رسید',
+    receipt: 'رسید',
+    activityTimeline: 'سرگرمی ٹائم لائن',
+    submittedDocuments: 'جمع کرائی گئی دستاویزات',
+    applicationDetails: 'جمع کرائی گئی تفصیلات',
+    noEventsYet: 'آرڈر آگے بڑھنے پر اپ ڈیٹس یہاں نظر آئیں گی۔',
+    noDocsYet: 'ابھی کوئی دستاویز منسلک نہیں ہے۔',
+    servicesLabel: 'خدمات',
+    paymentRefLabel: 'ادائیگی حوالہ',
+    privacyNote: 'آپ کی اپ لوڈ کی گئی دستاویزات محفوظ اور نجی رہتی ہیں۔',
+    cancelledLabel: 'منسوخ',
+    closeReceipt: 'بند کریں',
   },
   mai: {
-    serviceOne: 'सेवा',
+    all: 'सब',
+    active: 'सक्रिय',
+    completed: 'पूर्ण',
     serviceMany: 'सेवासभ',
-    viewTrack: 'विवरण देखू / ऑर्डर ट्रैक करू',
-    hideDetails: 'विवरण नुकाउ',
-    orderReceipt: 'ऑर्डर रसीद',
+    receipt: 'रसीद',
+    activityTimeline: 'गतिविधि समयरेखा',
+    submittedDocuments: 'जमा कएल दस्तावेज़',
+    applicationDetails: 'जमा विवरण',
+    noEventsYet: 'ऑर्डर आगू बढ़ला पर अपडेट एतय देखाएत।',
+    noDocsYet: 'एखन कोनो दस्तावेज़ नहि जुड़ल अछि।',
+    servicesLabel: 'सेवासभ',
+    paymentRefLabel: 'पेमेंट संदर्भ',
+    privacyNote: 'अहाँक अपलोड कएल दस्तावेज़ सुरक्षित आ निजी रहैत अछि।',
+    cancelledLabel: 'रद्द',
+    closeReceipt: 'बंद करू',
   },
   kok: {
-    serviceOne: 'सेवा',
+    all: 'सगळे',
+    active: 'सक्रीय',
+    completed: 'पूर्ण',
     serviceMany: 'सेवा',
-    viewTrack: 'तपशील पळयात / ऑर्डर ट्रॅक करात',
-    hideDetails: 'तपशील लिपयात',
-    orderReceipt: 'ऑर्डर पावती',
+    receipt: 'पावती',
+    activityTimeline: 'हालचाल वेळवळेरी',
+    submittedDocuments: 'दिल्याली कागदपत्रां',
+    applicationDetails: 'दिल्ले तपशील',
+    noEventsYet: 'ऑर्डर मुखार वता तशे अपडेट हांगा दिसतले.',
+    noDocsYet: 'अजून कोणूय कागद जोडिल्लो ना.',
+    servicesLabel: 'सेवा',
+    paymentRefLabel: 'पेमेंट संदर्भ',
+    privacyNote: 'तुमचीं अपलोड केल्लीं कागदपत्रां सुरक्षित आनी खाजगी उरतात.',
+    cancelledLabel: 'रद्द',
+    closeReceipt: 'बंद करात',
   },
 };
 
 export const OrdersListPage: React.FC = () => {
   const {locale, t, pick} = useLocalization();
-  const cardLabels = ORDER_CARD_LABELS[locale] ?? ORDER_CARD_LABELS.en;
+  const labels = ORDER_UI_LABELS[locale] ?? ORDER_UI_LABELS.en;
   const {
     authUser,
     orders,
@@ -565,23 +529,8 @@ export const OrdersListPage: React.FC = () => {
     setReturnPage,
   } = usePreviewState();
   const [tab, setTab] = useState<OrderFilterTab>('all');
-  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  const pillRailRef = useRef<HTMLDivElement | null>(null);
-  const pillBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const touchStartRef = useRef<{x: number; y: number} | null>(null);
-
-  const [scrollState, setScrollState] = useState<{
-    canScrollLeft: boolean;
-    canScrollRight: boolean;
-    hasOverflow: boolean;
-  }>({
-    canScrollLeft: false,
-    canScrollRight: false,
-    hasOverflow: false,
-  });
 
   const handleRetryFetch = () => {
     setIsLoading(true);
@@ -592,302 +541,83 @@ export const OrdersListPage: React.FC = () => {
     }, 250);
   };
 
-  // Dynamic real counts calculated strictly from customer orders
-  // (Total Orders counts Parent Orders; status tabs count individual Child Services)
-  const orderStats = useMemo(() => {
-    const allChildren = orders.flatMap((parent) => parent.children);
-    return {
-      totalParentOrders: orders.length,
-      pending: allChildren.filter((child) => matchesOrderTab(child, 'pending')).length,
-      processing: allChildren.filter((child) => matchesOrderTab(child, 'processing')).length,
-      completed: allChildren.filter((child) => matchesOrderTab(child, 'completed')).length,
-      rejected: allChildren.filter((child) => matchesOrderTab(child, 'rejected')).length,
-    };
-  }, [orders]);
+  const counts = useMemo(
+    () => ({
+      all: orders.length,
+      active: orders.filter((parent) => matchesParentOrderTab(parent, 'active')).length,
+      completed: orders.filter((parent) => matchesParentOrderTab(parent, 'completed')).length,
+    }),
+    [orders]
+  );
 
-  const tabs: Array<{
-    id: OrderFilterTab;
-    label: string;
-    count: number;
-    showCountInParens: boolean;
-  }> = useMemo(
+  const filterTabs: Array<{id: OrderFilterTab; label: string; count: number}> = useMemo(
     () => [
-      {id: 'all', label: t.orders.tabAll, count: orderStats.totalParentOrders, showCountInParens: false},
-      {id: 'pending', label: t.orders.tabPending, count: orderStats.pending, showCountInParens: true},
-      {id: 'processing', label: t.orders.tabProcessing, count: orderStats.processing, showCountInParens: true},
-      {id: 'completed', label: t.orders.tabCompleted, count: orderStats.completed, showCountInParens: true},
-      {id: 'rejected', label: t.orders.tabRejected, count: orderStats.rejected, showCountInParens: true},
+      {id: 'all', label: labels.all, count: counts.all},
+      {id: 'active', label: labels.active, count: counts.active},
+      {id: 'completed', label: labels.completed, count: counts.completed},
     ],
-    [orderStats, t.orders]
+    [counts, labels]
   );
 
-  const activeTabIndex = Math.max(
-    0,
-    tabs.findIndex((item) => item.id === tab)
+  const filteredParents = useMemo(
+    () => orders.filter((parent) => matchesParentOrderTab(parent, tab)),
+    [orders, tab]
   );
-
-  const syncScrollState = useCallback(() => {
-    const el = pillRailRef.current;
-    if (!el) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    setScrollState({
-      hasOverflow: maxScroll > 4,
-      canScrollLeft: el.scrollLeft > 2,
-      canScrollRight: el.scrollLeft < maxScroll - 2,
-    });
-  }, []);
-
-  useEffect(() => {
-    syncScrollState();
-    const el = pillRailRef.current;
-    if (!el) return;
-    const onResize = () => syncScrollState();
-    window.addEventListener('resize', onResize);
-
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => syncScrollState());
-      observer.observe(el);
-    }
-
-    return () => {
-      window.removeEventListener('resize', onResize);
-      observer?.disconnect();
-    };
-  }, [syncScrollState]);
-
-  useEffect(() => {
-    const btn = pillBtnRefs.current[tab];
-    const rail = pillRailRef.current;
-    if (!btn || !rail) return;
-    const left = btn.offsetLeft;
-    const right = left + btn.offsetWidth;
-    if (left < rail.scrollLeft + 8) {
-      rail.scrollTo({left: Math.max(0, left - 16), behavior: 'smooth'});
-    } else if (right > rail.scrollLeft + rail.clientWidth - 28) {
-      rail.scrollTo({left: right - rail.clientWidth + 32, behavior: 'smooth'});
-    }
-  }, [tab]);
-
-  const handleScrollPills = (direction: 'left' | 'right') => {
-    const rail = pillRailRef.current;
-    if (rail && scrollState.hasOverflow) {
-      const maxScroll = Math.max(0, rail.scrollWidth - rail.clientWidth);
-      if (direction === 'left' && rail.scrollLeft > 2) {
-        rail.scrollBy({left: -140, behavior: 'smooth'});
-        return;
-      }
-      if (direction === 'right' && rail.scrollLeft < maxScroll - 2) {
-        rail.scrollBy({left: 140, behavior: 'smooth'});
-        return;
-      }
-    }
-    const nextIdx =
-      direction === 'left'
-        ? Math.max(0, activeTabIndex - 1)
-        : Math.min(tabs.length - 1, activeTabIndex + 1);
-    setTab(tabs[nextIdx].id);
-  };
-
-  const handleContentTouchStart: React.TouchEventHandler<HTMLDivElement> = (e) => {
-    if (e.touches.length !== 1) return;
-    touchStartRef.current = {x: e.touches[0].clientX, y: e.touches[0].clientY};
-  };
-
-  const handleContentTouchEnd: React.TouchEventHandler<HTMLDivElement> = (e) => {
-    if (!touchStartRef.current || e.changedTouches.length !== 1) return;
-    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
-    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
-    touchStartRef.current = null;
-
-    if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      if (dx < 0 && activeTabIndex < tabs.length - 1) {
-        setTab(tabs[activeTabIndex + 1].id);
-      } else if (dx > 0 && activeTabIndex > 0) {
-        setTab(tabs[activeTabIndex - 1].id);
-      }
-    }
-  };
-
-  const filteredParents = useMemo(() => {
-    return orders
-      .map((parent) => ({
-        ...parent,
-        totalChildCount: parent.children.length,
-        completedChildCount: parent.children.filter((c) => c.status === 'Completed').length,
-        allChildren: parent.children,
-        matchingChildren: parent.children.filter((child) => matchesOrderTab(child, tab)),
-      }))
-      .filter((parent) => parent.matchingChildren.length > 0);
-  }, [orders, tab]);
-
-  const toggleOrder = useCallback((orderId: string) => {
-    setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
-  }, []);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3.5 pb-4">
-      {/* Compact Ice-Blue Header Banner with Outline Checklist Icon, India Gate Silhouette & Tricolour Wave */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#DCE8FA] bg-gradient-to-r from-[#EBF3FF] via-[#EFF6FF] to-[#E1EEFF] px-4 py-4 sm:px-6 sm:py-5">
-        {/* Subtle pale-blue India Gate & dome silhouette on right */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 220 120"
-          fill="none"
-          className="pointer-events-none absolute right-2 bottom-0 h-24 sm:h-28 w-auto opacity-35 text-[#8AB7F0]"
-        >
-          <path
-            d="M28 120V84H38V74L44 66L50 74V84H64V66L72 54L80 66V84H98V36C98 22 110 12 126 12H154C170 12 182 22 182 36V120H28Z"
-            fill="currentColor"
-          />
-          <rect x="108" y="22" width="64" height="8" rx="2" fill="#DCEBFF" opacity="0.6" />
-          <path
-            d="M124 120V74C124 65 131 58 140 58C149 58 156 65 156 74V120H124Z"
-            fill="#E8F2FF"
-          />
-        </svg>
+    <div className="mx-auto max-w-3xl lg:max-w-4xl space-y-5 pb-6">
+      {/* Clean, clutter-free Header */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#0D2554]">
+          {t.orders.pageTitle}
+        </h1>
 
-        {/* Smooth flowing Saffron-White-Green tricolour ribbon along bottom-right */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 260 95"
-          fill="none"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute right-0 bottom-0 h-14 sm:h-16 w-40 sm:w-52"
-        >
-          <path d="M18 95C82 68 168 42 260 12V30C172 54 96 76 42 95H18Z" fill="#F5931E" />
-          <path d="M42 95C96 76 172 54 260 30V48C178 68 112 83 68 95H42Z" fill="#FFFFFF" />
-          <path d="M68 95C112 83 178 68 260 48V68C190 82 134 90 96 95H68Z" fill="#168A3E" />
-        </svg>
-
-        <div className="relative flex items-center gap-3.5 sm:gap-4">
-          {/* Crisp dark navy outline checklist + magnifying glass icon */}
-          <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center text-[#0D2554]">
-            <svg viewBox="0 0 48 48" fill="none" className="h-11 w-11 sm:h-12 sm:w-12" aria-hidden="true">
-              <path
-                d="M10 8C10 6.34 11.34 5 13 5H27L35 13V24"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M27 5V13H35"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M24 39H13C11.34 39 10 37.66 10 36V8"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              <path d="M14.5 16L16.5 18L20 14.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M23 16.5H28.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-              <path d="M14.5 23.5L16.5 25.5L20 22" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M23 24H26.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-              <path d="M14.5 31L16.5 33L20 29.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              <circle cx="32.5" cy="31.5" r="6.5" stroke="currentColor" strokeWidth="2.4" fill="#EBF3FF" />
-              <path d="M37.4 36.4L42 41" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-            </svg>
-          </div>
-
-          <div className="min-w-0 pr-12 sm:pr-24">
-            <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-[#0D2554]">
-              {t.orders.pageTitle}
-            </h1>
-            <p className="mt-0.5 text-xs sm:text-[13px] leading-snug text-[#334E68] max-w-md">
-              {t.orders.pageSubtitle}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Scrollable Rounded Pill Filter Bar with Left/Right Chevron Controls (shown when signed in) */}
-      {authUser && (
-      <nav aria-label="Filter orders by status" className="relative flex items-center">
-        {scrollState.canScrollLeft && (
-          <div className="pointer-events-none absolute left-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-r from-[#F5F8FC] via-[#F5F8FC]/95 to-transparent pr-4">
-            <button
-              type="button"
-              onClick={() => handleScrollPills('left')}
-              aria-label="Scroll filters left"
-              className="pointer-events-auto inline-flex h-8 w-7 items-center justify-center rounded-full text-[#334E68] hover:bg-white hover:text-[#0D2554] transition-colors cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
+        {authUser && orders.length > 0 && (
+          <div
+            role="tablist"
+            aria-label="Filter orders"
+            className="inline-flex w-full sm:w-auto items-center rounded-xl bg-[#EAF0F7] p-1"
+          >
+            {filterTabs.map((item) => {
+              const isActive = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setTab(item.id)}
+                  className={`flex-1 sm:flex-none inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs sm:text-[13px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    isActive
+                      ? 'bg-white text-[#0D2554] shadow-xs'
+                      : 'text-[#475569] hover:text-[#0D2554]'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      isActive ? 'text-[#1662D4]' : 'text-[#64748B]'
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
+      </header>
 
-        <div
-          ref={pillRailRef}
-          onScroll={syncScrollState}
-          role="tablist"
-          aria-label="Order status filters"
-          className="flex w-full items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth py-0.5 pr-8"
-        >
-          {tabs.map((item) => {
-            const active = tab === item.id;
-            const isAll = item.id === 'all';
-            return (
-              <button
-                key={item.id}
-                ref={(node) => {
-                  pillBtnRefs.current[item.id] = node;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTab(item.id)}
-                className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs sm:text-[13px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'bg-[#1662D4] text-white border border-[#1662D4] shadow-[0_2px_8px_-2px_rgba(22,98,212,0.45)]'
-                    : 'bg-white text-[#0D2554] border border-[#CBD9EC] hover:border-[#93C5FD] hover:bg-[#F5F9FF]'
-                }`}
-              >
-                {isAll && <List className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                <span>
-                  {item.label}
-                  {item.showCountInParens && !isLoading ? ` (${item.count})` : ''}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {(scrollState.canScrollRight || activeTabIndex < tabs.length - 1) && (
-          <div className="pointer-events-none absolute right-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-l from-[#F5F8FC] via-[#F5F8FC]/95 to-transparent pl-5">
-            <button
-              type="button"
-              onClick={() => handleScrollPills('right')}
-              aria-label="Scroll filters right"
-              className="pointer-events-auto inline-flex h-8 w-7 items-center justify-center rounded-full text-[#334E68] hover:bg-white hover:text-[#0D2554] transition-colors cursor-pointer"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </nav>
-      )}
-
-      {/* Orders Content Area (supports left/right touch swipe across status tabs) */}
-      <div
-        onTouchStart={handleContentTouchStart}
-        onTouchEnd={handleContentTouchEnd}
-        className="space-y-3"
-      >
+      {/* Orders Content */}
+      <div className="space-y-2.5">
         {!authUser ? (
-          <div className="rounded-xl border border-[#DCE6F3] bg-white p-8 sm:p-10 text-center space-y-4 shadow-2xs">
+          <div className="rounded-2xl border border-[#E2EAF4] bg-white px-6 py-10 text-center space-y-4">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF5FF] text-[#1662D4]">
               <Package className="h-6 w-6" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-base font-bold text-[#0D2554]">
-                {t.orders.guestTitle}
-              </h2>
-              <p className="text-xs text-[#486581] max-w-sm mx-auto">
+              <h2 className="text-base font-bold text-[#0D2554]">{t.orders.guestTitle}</h2>
+              <p className="text-xs sm:text-sm text-[#64748B] max-w-sm mx-auto">
                 {t.orders.guestSubtitle}
               </p>
             </div>
@@ -897,7 +627,7 @@ export const OrdersListPage: React.FC = () => {
                 setPendingServiceToApply(null);
                 setReturnPage('/orders');
               }}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[#124FAD] transition-colors"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-sm font-semibold text-white hover:bg-[#124FAD] transition-colors"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
               <span>{t.orders.signInCreateAccount}</span>
@@ -908,600 +638,536 @@ export const OrdersListPage: React.FC = () => {
             {[1, 2, 3].map((card) => (
               <div
                 key={card}
-                className="rounded-xl border border-[#DCE6F3] bg-white px-3.5 py-3 animate-pulse flex items-center justify-between gap-3"
+                className="rounded-2xl border border-[#E2EAF4] bg-white px-4 py-4 animate-pulse flex items-center justify-between gap-4"
               >
-                <div className="flex items-center gap-3 flex-1">
-                  <div className="h-11 w-11 rounded-xl bg-[#EEF5FF] shrink-0" />
-                  <div className="space-y-2 flex-1">
-                    <div className="h-3.5 w-36 rounded bg-slate-200" />
-                    <div className="h-3.5 w-52 rounded bg-slate-100" />
-                    <div className="h-3 w-40 rounded bg-slate-100" />
-                  </div>
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div className="h-4 w-40 rounded bg-slate-200" />
+                  <div className="h-3.5 w-28 rounded bg-slate-100" />
                 </div>
-                <div className="h-8.5 w-24 rounded-lg bg-[#EEF5FF] shrink-0" />
+                <div className="space-y-2 shrink-0 flex flex-col items-end">
+                  <div className="h-4 w-12 rounded bg-slate-200" />
+                  <div className="h-5 w-20 rounded-full bg-slate-100" />
+                </div>
               </div>
             ))}
           </div>
         ) : loadError ? (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-white p-6 text-center space-y-2.5 shadow-2xs"
+            className="rounded-2xl border border-red-200 bg-white p-6 text-center space-y-3"
           >
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
               <AlertCircle className="h-5 w-5" aria-hidden="true" />
             </div>
             <h2 className="text-sm font-bold text-[#0D2554]">{t.orders.unableToLoadTitle}</h2>
-            <p className="text-xs text-[#486581] max-w-sm mx-auto">{loadError}</p>
+            <p className="text-xs text-[#64748B] max-w-sm mx-auto">{loadError}</p>
             <button
               type="button"
               onClick={handleRetryFetch}
-              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#1662D4] px-4 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1662D4] px-4 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.orders.retry}</span>
             </button>
           </div>
         ) : orders.length === 0 ? (
-          <div className="rounded-xl border border-[#DCE6F3] bg-white p-8 sm:p-10 text-center space-y-4 shadow-2xs">
+          <div className="rounded-2xl border border-[#E2EAF4] bg-white px-6 py-10 text-center space-y-4">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF5FF] text-[#1662D4]">
               <Package className="h-6 w-6" aria-hidden="true" />
             </div>
             <div className="space-y-1">
               <h2 className="text-base font-bold text-[#0D2554]">{t.orders.emptyTitle}</h2>
-              <p className="text-xs text-[#486581] max-w-sm mx-auto">
+              <p className="text-xs sm:text-sm text-[#64748B] max-w-sm mx-auto">
                 {t.orders.emptyMessage}
               </p>
             </div>
             <Link
               to="/services"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-xs sm:text-sm font-semibold text-white hover:bg-[#124FAD] transition-colors"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1662D4] px-5 text-sm font-semibold text-white hover:bg-[#124FAD] transition-colors"
             >
               <span>{t.orders.browseServices}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         ) : filteredParents.length === 0 ? (
-          <div className="rounded-xl border border-[#DCE6F3] bg-white p-7 text-center space-y-2.5 shadow-2xs">
+          <div className="rounded-2xl border border-[#E2EAF4] bg-white p-8 text-center space-y-3">
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF5FF] text-[#1662D4]">
               <ListFilter className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-[#0D2554]">{t.orders.noMatchingTitle}</h2>
-              <p className="mt-0.5 text-xs text-[#486581]">{t.orders.emptyFiltered}</p>
+              <p className="mt-0.5 text-xs text-[#64748B]">{t.orders.emptyFiltered}</p>
             </div>
             <button
               type="button"
               onClick={() => setTab('all')}
-              className="inline-flex h-8.5 items-center justify-center rounded-lg bg-[#1662D4] px-4 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors cursor-pointer"
+              className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#1662D4] px-4 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors cursor-pointer"
             >
               {t.orders.resetFilter}
             </button>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {filteredParents.map((parent) => {
-              const allCompleted =
-                parent.totalChildCount > 0 && parent.completedChildCount === parent.totalChildCount;
-              const isExpanded = expandedOrderId === parent.id;
-              const serviceCountText = `${parent.totalChildCount} ${
-                parent.totalChildCount === 1 ? cardLabels.serviceOne : cardLabels.serviceMany
-              }`;
-              const isPaid =
-                parent.paymentStatus === 'Paid' || parent.paymentStatus === 'Verified Paid';
+              const completed = isOrderCompleted(parent);
+              const cancelled = isOrderCancelled(parent);
+              const serviceSummary =
+                parent.children.length === 1
+                  ? pick(parent.children[0].serviceTitle)
+                  : `${parent.children.length} ${labels.serviceMany}`;
 
               return (
-                <article
+                <Link
                   key={parent.id}
-                  aria-label={`Order ${parent.id}`}
-                  className={`relative overflow-hidden rounded-xl border bg-white transition-all ${
-                    isExpanded
-                      ? 'border-[#93C5FD] shadow-[0_6px_18px_-6px_rgba(22,98,212,0.18)]'
-                      : 'border-[#DCE6F3] shadow-[0_2px_10px_-4px_rgba(16,42,67,0.08)] hover:border-[#BFDBFE]'
-                  }`}
+                  to={`/orders/${parent.id}`}
+                  aria-label={`${parent.id} — ${serviceSummary}`}
+                  className="group flex min-h-[72px] items-center justify-between gap-3 sm:gap-4 rounded-2xl border border-[#E2EAF4] bg-white px-4 py-3.5 sm:px-5 sm:py-4 transition-all hover:border-[#93C5FD] hover:shadow-[0_4px_16px_-8px_rgba(22,98,212,0.2)] active:scale-[0.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1662D4]"
                 >
-                  {/* Slim Left Vertical Accent Strip */}
-                  <span
-                    aria-hidden="true"
-                    className={`absolute left-0 top-1.5 bottom-1.5 w-[3.5px] rounded-r-full ${
-                      isPaid ? 'bg-[#16A34A]' : 'bg-[#F59E0B]'
-                    }`}
-                  />
-
-                  {/* Single Unified Order Card Trigger */}
-                  <button
-                    type="button"
-                    onClick={() => toggleOrder(parent.id)}
-                    aria-expanded={isExpanded}
-                    aria-controls={`order-details-${parent.id}`}
-                    className="w-full cursor-pointer px-3.5 py-3.5 sm:px-4 sm:py-4 text-start transition-colors hover:bg-[#F8FBFF]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1662D4]"
-                  >
-                    <div className="flex items-center justify-between gap-3 pl-1">
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <OrderOutlineTileIcon kind="parent" />
-
-                        <div className="min-w-0 space-y-1.5">
-                          {/* Order ID | Calendar Date */}
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span className="font-mono text-xs sm:text-sm font-extrabold text-[#1454B8] tracking-tight">
-                              {parent.id}
-                            </span>
-                            <span aria-hidden="true" className="text-[#CBD5E1]">|</span>
-                            <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-[#475569]">
-                              <Calendar className="h-3 w-3 shrink-0 text-[#64748B]" aria-hidden="true" />
-                              <span>{parent.createdAt}</span>
-                            </span>
-                          </div>
-
-                          {/* Paid Badge + Service Count */}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <PaymentStatusBadge paymentStatus={parent.paymentStatus} />
-                            <span className="inline-flex items-center gap-1 rounded-md border border-[#DCE6F3] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#334155]">
-                              <Package className="h-3 w-3 text-[#64748B]" aria-hidden="true" />
-                              <span>{serviceCountText}</span>
-                            </span>
-                          </div>
-
-                          {/* Total Amount · Expand/Track Toggle */}
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-0.5">
-                            <span className="font-mono text-sm sm:text-[15px] font-extrabold text-[#0D2554] tabular-nums">
-                              ₹{parent.totalSnapshotInr}
-                            </span>
-                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1662D4]">
-                              <span>{isExpanded ? cardLabels.hideDetails : cardLabels.viewTrack}</span>
-                              <ChevronDown
-                                className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                                  isExpanded ? 'rotate-180' : ''
-                                }`}
-                                aria-hidden="true"
-                              />
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right-side Compact Progress Tile */}
-                      <div className="flex items-center border-l border-[#E8EFF8] pl-3 shrink-0">
-                        {allCompleted ? (
-                          <div className="flex min-w-[78px] sm:min-w-[94px] flex-col items-center justify-center rounded-xl bg-[#E8F8EF] px-2.5 py-2.5 text-center">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#16A34A] text-white">
-                              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                            </span>
-                            <span className="mt-1 text-[11px] sm:text-xs font-bold text-[#15803D]">
-                              {t.orders.completedBadge}
-                            </span>
-                            <span className="font-mono text-[10px] font-semibold text-[#166534] tabular-nums">
-                              {parent.completedChildCount}/{parent.totalChildCount} {t.orders.doneSuffix}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex min-w-[78px] sm:min-w-[94px] flex-col items-center justify-center rounded-xl bg-[#EEF5FF] px-2.5 py-2 text-center">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1662D4] text-white">
-                              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                            </span>
-                            <span className="mt-1 text-[11px] font-bold text-[#1662D4]">
-                              {t.orders.inProgressBadge}
-                            </span>
-                            <span className="font-mono text-[10px] font-semibold text-[#475569] tabular-nums">
-                              {parent.completedChildCount}/{parent.totalChildCount} {t.orders.doneSuffix}
-                            </span>
-                          </div>
-                        )}
-                      </div>
+                  {/* Left: Order ID, Date & Time, Concise Service Summary */}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-mono text-sm font-bold tracking-tight text-[#0D2554] group-hover:text-[#1662D4] transition-colors">
+                        {parent.id}
+                      </span>
+                      <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                      <span className="text-xs text-[#64748B] whitespace-nowrap">
+                        {parent.createdAt}
+                      </span>
                     </div>
-                  </button>
+                    <p className="truncate text-[13px] sm:text-sm font-medium text-[#334155]">
+                      {serviceSummary}
+                    </p>
+                  </div>
 
-                  {/* Expandable Multi-Service Detail View inside the same order card */}
-                  {isExpanded && (
-                    <div
-                      id={`order-details-${parent.id}`}
-                      className="border-t border-[#E2ECF8] bg-[#F8FBFF] px-3.5 py-3.5 sm:px-4 sm:py-4 space-y-3"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#475569]">
-                          <span className="font-bold text-[#0D2554]">
-                            {t.orders.childServices} ({parent.totalChildCount})
-                          </span>
-                          {parent.receiptRef && (
-                            <>
-                              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                              <span className="inline-flex items-center gap-1 text-[11px]">
-                                <Receipt className="h-3 w-3 text-[#64748B]" aria-hidden="true" />
-                                <span>
-                                  {t.orders.receiptRef}{' '}
-                                  <strong className="font-mono text-[#0D2554]">{parent.receiptRef}</strong>
-                                </span>
-                              </span>
-                            </>
-                          )}
-                        </div>
-
-                        <Link
-                          to={`/orders/${parent.id}`}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#1662D4] hover:text-[#0D2554] hover:underline whitespace-nowrap"
-                        >
-                          <span>{cardLabels.orderReceipt}</span>
-                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                        </Link>
-                      </div>
-
-                      <div className="space-y-2.5 pl-1">
-                        {parent.allChildren.map((child) => {
-                          const categorySlug = toCategorySlug(child.categorySlug);
-                          const dateLabel = getChildDateLabel(child, parent.createdAt);
-                          const isCompleted = child.status === 'Completed';
-                          const isAttention = child.status === 'Need Information';
-                          const matchesCurrentTab = tab === 'all' || matchesOrderTab(child, tab);
-
-                          return (
-                            <div
-                              key={child.id}
-                              className={`relative overflow-hidden rounded-xl border bg-white p-3.5 space-y-3 transition-colors ${
-                                matchesCurrentTab && tab !== 'all'
-                                  ? 'border-[#93C5FD] shadow-[0_2px_8px_-4px_rgba(22,98,212,0.16)]'
-                                  : 'border-[#DCE6F3]'
-                              }`}
-                            >
-                              {/* Slim Left Vertical Accent Strip per service */}
-                              <span
-                                aria-hidden="true"
-                                className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${getChildEdgeColor(
-                                  child.status
-                                )}`}
-                              />
-
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pl-1">
-                                <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                                  <OrderOutlineTileIcon kind={categorySlug} />
-
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                      <span className="font-mono text-xs sm:text-[13px] font-extrabold text-[#1454B8] tracking-tight">
-                                        {child.id}
-                                      </span>
-                                      <span aria-hidden="true" className="text-[#CBD5E1]">|</span>
-                                      <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-[#475569]">
-                                        <Calendar className="h-3 w-3 shrink-0 text-[#64748B]" aria-hidden="true" />
-                                        <span>{dateLabel}</span>
-                                      </span>
-                                      {typeof child.feeSnapshotInr === 'number' && (
-                                        <>
-                                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                                          <span className="font-mono text-[11px] sm:text-xs font-semibold text-[#334155] tabular-nums">
-                                            ₹{child.feeSnapshotInr}
-                                          </span>
-                                        </>
-                                      )}
-                                    </div>
-
-                                    <h3 className="mt-0.5 text-[13px] sm:text-sm font-bold text-[#0D2554] leading-snug">
-                                      {pick(child.serviceTitle)}
-                                    </h3>
-
-                                    <p className="mt-0.5 text-[11px] sm:text-xs text-[#475569] leading-snug">
-                                      {pick(child.etaText)}
-                                    </p>
-
-                                    {isAttention && child.missingInfoRequest && (
-                                      <p className="mt-1.5 inline-flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1 text-[11px] font-medium text-amber-900">
-                                        <AlertCircle
-                                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
-                                          aria-hidden="true"
-                                        />
-                                        <span>{pick(child.missingInfoRequest)}</span>
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-
-                                <div className="flex flex-wrap sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pl-1 sm:pl-0">
-                                  <StatusLabel status={child.status} />
-                                  <Link
-                                    to={`/orders/${parent.id}/service/${child.id}`}
-                                    className="inline-flex h-8.5 items-center justify-center gap-1.5 rounded-lg bg-[#1662D4] px-3.5 text-xs font-semibold text-white shadow-[0_2px_6px_-2px_rgba(22,98,212,0.5)] hover:bg-[#124FAD] transition-colors whitespace-nowrap"
-                                  >
-                                    {isCompleted ? (
-                                      <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                    ) : (
-                                      <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                    )}
-                                    <span>{t.orders.viewChildTracker}</span>
-                                  </Link>
-                                </div>
-                              </div>
-
-                              <div className="border-t border-[#EDF2F7] pt-2.5 pl-1">
-                                <FiveStepHorizontalTracker
-                                  tracker={child.tracker}
-                                  status={child.status}
-                                  compact
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                  {/* Right: Total Amount, Single Status Badge, Chevron */}
+                  <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+                    <div className="flex flex-col items-end gap-1">
+                      <span className="font-mono text-sm sm:text-[15px] font-bold text-[#0D2554] tabular-nums">
+                        ₹{parent.totalSnapshotInr}
+                      </span>
+                      {completed ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[#E8F8EF] px-2 py-0.5 text-[11px] font-semibold text-[#15803D] whitespace-nowrap">
+                          <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{t.orders.completedBadge}</span>
+                        </span>
+                      ) : cancelled ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 whitespace-nowrap">
+                          <XCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{labels.cancelledLabel}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[#EEF5FF] px-2 py-0.5 text-[11px] font-semibold text-[#1662D4] whitespace-nowrap">
+                          <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{t.orders.inProgressBadge}</span>
+                        </span>
+                      )}
                     </div>
-                  )}
-                </article>
+
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-[#94A3B8] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#1662D4]"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </Link>
               );
             })}
           </div>
         )}
       </div>
 
-      {/* Slim Single-Row Need Help? Support Card */}
-      <section
-        aria-label="Help and support"
-        className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE6F3] bg-white px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_1px_4px_rgba(16,42,67,0.04)]"
-      >
-        <p className="text-xs sm:text-[13px] text-[#475569] min-w-0">
-          <strong className="font-bold text-[#0D2554]">{t.orders.needHelp}</strong>{' '}
+      {/* Slim Support Row */}
+      <footer className="flex items-center justify-between gap-3 rounded-2xl border border-[#E2EAF4] bg-white px-4 py-3 sm:px-5">
+        <p className="text-xs sm:text-[13px] text-[#64748B] min-w-0 truncate">
+          <strong className="font-semibold text-[#0D2554]">{t.orders.needHelp}</strong>{' '}
           <span>{t.orders.contactSupportTeam}</span>
         </p>
 
         <Link
           to="/support"
-          className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-[#CBD9EC] bg-white px-3 text-xs font-semibold text-[#0D2554] hover:border-[#1662D4] hover:text-[#1662D4] transition-colors whitespace-nowrap"
+          className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg border border-[#CBD9EC] bg-white px-3 text-xs font-semibold text-[#0D2554] hover:border-[#1662D4] hover:text-[#1662D4] transition-colors whitespace-nowrap"
         >
           {t.orders.contactUs}
         </Link>
-      </section>
+      </footer>
     </div>
   );
 };
 
-export const ParentOrderDetailPage: React.FC = () => {
-  const {parentOrderId} = useParams();
-  const {t, pick} = useLocalization();
+interface OrderDetailViewProps {
+  parentOrderId?: string;
+  initialChildOrderId?: string;
+}
+
+const OrderDetailView: React.FC<OrderDetailViewProps> = ({
+  parentOrderId,
+  initialChildOrderId,
+}) => {
+  const navigate = useNavigate();
+  const {locale, t, pick} = useLocalization();
+  const labels = ORDER_UI_LABELS[locale] ?? ORDER_UI_LABELS.en;
   const {orders} = usePreviewState();
-  const parent = orders.find((o) => o.id === parentOrderId);
-
-  if (!parent) {
-    return (
-      <div className="fintech-card rounded-2xl p-8 text-center">
-        <p className="text-base font-semibold text-[#0F172A]">{t.orders.orderNotFound}</p>
-        <Link to="/orders" className="mt-4 inline-block text-sm font-semibold text-[#2563EB] hover:underline">
-          {t.orders.backToMyOrders}
-        </Link>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <Link to="/orders" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#2563EB] transition-colors">
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>{t.orders.backTo} {t.orders.pageTitle}</span>
-      </Link>
-
-      <div className="fintech-card rounded-2xl p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs text-slate-500">{t.orders.parentOrder}</p>
-            <h1 className="font-mono text-2xl font-bold text-[#0F172A]">{parent.id}</h1>
-            <p className="mt-1 text-xs text-slate-500">
-              {t.orders.placedOn} {parent.createdAt} · {parent.customerDistrict}, {parent.customerState}
-            </p>
-          </div>
-          <div className="text-left sm:text-right">
-            <p className="text-xs text-slate-500">{t.orders.totalSnapshot}</p>
-            <p className="font-mono text-2xl font-bold text-[#2563EB] tabular-nums">
-              ₹{parent.totalSnapshotInr}
-            </p>
-            <div className="mt-1 flex sm:justify-end">
-              <PaymentStatusBadge paymentStatus={parent.paymentStatus} />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-600">
-          <div className="flex items-center gap-2">
-            <Receipt className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
-            <span>
-              {t.orders.receiptRef} <strong className="font-mono text-[#0F172A]">{parent.receiptRef}</strong> ·{' '}
-              {parent.paymentProvider} Ref:{' '}
-              <strong className="font-mono text-[#0F172A]">{parent.paymentReference}</strong>
-            </span>
-          </div>
-          <span className="text-slate-500">{t.orders.immutableSnapshot}</span>
-        </div>
-      </div>
-
-      {/* Independent Child Service Cards */}
-      <div className="space-y-4">
-        <h2 className="text-base font-bold text-[#0F172A]">
-          {t.orders.childServices} ({parent.children.length})
-        </h2>
-        {parent.children.map((child) => (
-          <div key={child.id} className="fintech-card rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="font-mono font-bold text-[#2563EB]">{child.id}</span>
-                  <span>·</span>
-                  <span className="font-mono tabular-nums">₹{child.feeSnapshotInr}</span>
-                </div>
-                <h3 className="mt-1 text-base font-bold text-[#0F172A]">{pick(child.serviceTitle)}</h3>
-                <p className="mt-0.5 text-xs text-slate-500">{pick(child.etaText)}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <StatusLabel status={child.status} />
-                <Link
-                  to={`/orders/${parent.id}/service/${child.id}`}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 text-xs font-semibold text-white hover:bg-[#1D4ED8] transition-colors whitespace-nowrap"
-                >
-                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{t.orders.viewChildTracker}</span>
-                </Link>
-              </div>
-            </div>
-
-            <FiveStepHorizontalTracker tracker={child.tracker} status={child.status} compact />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-export const ChildOrderDetailPage: React.FC = () => {
-  const {parentOrderId, childOrderId} = useParams();
-  const {t, pick} = useLocalization();
-  const {orders} = usePreviewState();
+  const [showReceipt, setShowReceipt] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState(false);
 
   const parent = orders.find((o) => o.id === parentOrderId);
-  const child = parent?.children.find((c) => c.id === childOrderId);
 
-  if (!parent || !child) {
+  const activeChild: MockChildServiceOrder | undefined = useMemo(() => {
+    if (!parent || parent.children.length === 0) return undefined;
+    if (initialChildOrderId) {
+      return parent.children.find((c) => c.id === initialChildOrderId) ?? parent.children[0];
+    }
+    return parent.children[0];
+  }, [parent, initialChildOrderId]);
+
+  if (!parent || !activeChild) {
     return (
-      <div className="fintech-card rounded-2xl p-8 text-center">
-        <p className="text-base font-semibold text-[#0F172A]">{t.orders.childOrderNotFound}</p>
-        <Link to="/orders" className="mt-4 inline-block text-sm font-semibold text-[#2563EB] hover:underline">
+      <div className="mx-auto max-w-3xl rounded-2xl border border-[#E2EAF4] bg-white p-8 text-center space-y-3">
+        <p className="text-base font-bold text-[#0D2554]">
+          {parent ? t.orders.childOrderNotFound : t.orders.orderNotFound}
+        </p>
+        <Link
+          to="/orders"
+          className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#1662D4] px-4 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors"
+        >
           {t.orders.backToMyOrders}
         </Link>
       </div>
     );
   }
 
+  const handleSelectService = (childId: string) => {
+    setDownloadNotice(false);
+    navigate(`/orders/${parent.id}/service/${childId}`, {replace: true});
+  };
+
+  const hasMultipleServices = parent.children.length > 1;
+  const locationText = [parent.customerDistrict, parent.customerState].filter(Boolean).join(', ');
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <Link
-          to={`/orders/${parent.id}`}
-          className="inline-flex items-center gap-1.5 font-medium text-slate-600 hover:text-[#2563EB] transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>
-            {t.orders.backToParentOrder} <strong className="font-mono">{parent.id}</strong>
-          </span>
-        </Link>
-        <span className="font-mono">{t.orders.feeSnapshot} ₹{child.feeSnapshotInr}</span>
-      </div>
+    <div className="mx-auto max-w-3xl lg:max-w-4xl space-y-4 sm:space-y-5 pb-6">
+      {/* Back Link */}
+      <Link
+        to="/orders"
+        className="inline-flex min-h-[36px] items-center gap-1.5 text-xs sm:text-[13px] font-medium text-[#475569] hover:text-[#1662D4] transition-colors"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <span>{t.orders.pageTitle}</span>
+      </Link>
 
-      {/* Main Header & Five-Step Horizontal Tracker */}
-      <div className="fintech-card rounded-2xl p-5 sm:p-6 space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <p className="font-mono text-xs font-bold text-[#2563EB]">{child.id}</p>
-            <h1 className="mt-1 text-xl font-bold text-[#0F172A] sm:text-2xl">
-              {pick(child.serviceTitle)}
+      {/* Level 2 Header: Order ID, Date, Total Amount, Compact Receipt Action */}
+      <section className="rounded-2xl border border-[#E2EAF4] bg-white p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <h1 className="font-mono text-xl sm:text-2xl font-bold tracking-tight text-[#0D2554]">
+              {parent.id}
             </h1>
-            <p className="mt-1 text-xs text-slate-500">{pick(child.etaText)}</p>
-          </div>
-          <StatusLabel status={child.status} />
-        </div>
-
-        <FiveStepHorizontalTracker tracker={child.tracker} status={child.status} />
-      </div>
-
-      {/* Customer Action Required vs Team Work Status */}
-      {child.missingInfoRequest && (
-        <div className="rounded-2xl border border-amber-300/80 bg-gradient-to-r from-amber-50 to-orange-50/60 p-5 space-y-3">
-          <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" aria-hidden="true" />
-            <div>
-              <h2 className="text-sm font-bold text-amber-950">{t.orders.actionRequired}</h2>
-              <p className="mt-1 text-sm text-amber-900">{pick(child.missingInfoRequest)}</p>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#64748B]">
+              <span>{parent.createdAt}</span>
+              {locationText && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{locationText}</span>
+                </>
+              )}
+              <span aria-hidden="true">·</span>
+              <PaymentStatusBadge paymentStatus={parent.paymentStatus} />
             </div>
           </div>
-          <div className="pt-1">
+
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+            <div className="text-right">
+              <p className="font-mono text-xl sm:text-2xl font-bold text-[#0D2554] tabular-nums">
+                ₹{parent.totalSnapshotInr}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowReceipt((prev) => !prev)}
+              aria-expanded={showReceipt}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                showReceipt
+                  ? 'border-[#1662D4] bg-[#EEF5FF] text-[#1662D4]'
+                  : 'border-[#CBD9EC] bg-white text-[#0D2554] hover:border-[#1662D4] hover:text-[#1662D4]'
+              }`}
+            >
+              {showReceipt ? (
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{showReceipt ? labels.closeReceipt : labels.receipt}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible Compact Receipt Summary */}
+        {showReceipt && (
+          <div className="rounded-xl border border-[#E2EAF4] bg-[#F8FBFF] p-4 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2EAF4] pb-2.5">
+              <span className="font-semibold text-[#0D2554]">{t.orders.receiptSummary}</span>
+              <span className="text-[#64748B]">{t.orders.immutableSnapshot}</span>
+            </div>
+
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+              {parent.receiptRef && (
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B]">{t.orders.receiptRef}</dt>
+                  <dd className="font-mono font-semibold text-[#0D2554]">{parent.receiptRef}</dd>
+                </div>
+              )}
+              {parent.paymentReference && (
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B]">{labels.paymentRefLabel}</dt>
+                  <dd className="font-mono font-semibold text-[#0D2554] truncate max-w-[180px]">
+                    {parent.paymentReference}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            <div className="border-t border-[#E2EAF4] pt-2.5 space-y-1.5">
+              {parent.children.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-3">
+                  <span className="text-[#334155] truncate">
+                    {pick(item.serviceTitle)}{' '}
+                    <span className="font-mono text-[11px] text-[#64748B]">({item.id})</span>
+                  </span>
+                  <span className="font-mono font-semibold text-[#0D2554] tabular-nums shrink-0">
+                    ₹{item.feeSnapshotInr}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Multi-Service Switchable Tabs (shown only for 2+ services in one checkout) */}
+      {hasMultipleServices && (
+        <nav
+          aria-label={labels.servicesLabel}
+          className="overflow-x-auto no-scrollbar -mx-1 px-1"
+        >
+          <div role="tablist" className="inline-flex min-w-full sm:min-w-0 items-center gap-2">
+            {parent.children.map((child) => {
+              const selected = child.id === activeChild.id;
+              const done = child.status === 'Completed';
+              return (
+                <button
+                  key={child.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => handleSelectService(child.id)}
+                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl border px-3.5 text-xs sm:text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    selected
+                      ? 'border-[#1662D4] bg-[#1662D4] text-white shadow-xs'
+                      : 'border-[#DCE6F3] bg-white text-[#334155] hover:border-[#93C5FD] hover:text-[#0D2554]'
+                  }`}
+                >
+                  {done && (
+                    <CheckCircle2
+                      className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-white' : 'text-emerald-600'}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="max-w-[160px] truncate">{pick(child.serviceTitle)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      {/* Primary Tracking Card with Mobile-Safe Horizontal 5-Step Bar */}
+      <section className="rounded-2xl border border-[#E2EAF4] bg-white p-4 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <h2 className="text-base sm:text-lg font-bold text-[#0D2554] leading-snug">
+              {pick(activeChild.serviceTitle)}
+            </h2>
+            <p className="text-xs text-[#64748B]">
+              <span className="font-mono font-semibold text-[#1662D4]">{activeChild.id}</span>
+              <span className="mx-1.5" aria-hidden="true">·</span>
+              <span>{pick(activeChild.etaText)}</span>
+            </p>
+          </div>
+          <StatusLabel status={activeChild.status} />
+        </div>
+
+        <div className="border-t border-[#EDF2F7] pt-5">
+          <FiveStepHorizontalTracker
+            tracker={activeChild.tracker}
+            status={activeChild.status}
+          />
+        </div>
+
+        {/* Action Required Banner */}
+        {activeChild.missingInfoRequest && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/75 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-amber-950">{t.orders.actionRequired}</p>
+                <p className="mt-0.5 text-xs sm:text-[13px] text-amber-900">
+                  {pick(activeChild.missingInfoRequest)}
+                </p>
+              </div>
+            </div>
             <Link
               to="/documents"
-              className="inline-flex min-h-[42px] items-center rounded-xl bg-[#0F172A] px-4 text-xs font-semibold text-white hover:bg-[#2563EB] transition-colors"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-[#0D2554] px-4 text-xs font-semibold text-white hover:bg-[#1662D4] transition-colors whitespace-nowrap"
             >
               {t.orders.uploadRequestedDoc}
             </Link>
           </div>
-        </div>
-      )}
+        )}
 
-      {child.publicDelayReason && (
-        <div className="fintech-card rounded-2xl p-5 flex items-start gap-3">
-          <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" aria-hidden="true" />
-          <div>
-            <h2 className="text-sm font-bold text-[#0F172A]">{t.orders.delayNotice}</h2>
-            <p className="mt-1 text-sm text-slate-600">{pick(child.publicDelayReason)}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Final Output Deliverable */}
-      {child.finalOutputName && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Delay Notice */}
+        {activeChild.publicDelayReason && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex items-start gap-2.5 text-xs">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
             <div>
-              <h2 className="text-sm font-bold text-emerald-950">{t.orders.finalOutput}</h2>
-              <p className="mt-0.5 font-mono text-xs text-emerald-800">{child.finalOutputName}</p>
+              <p className="font-semibold text-[#0D2554]">{t.orders.delayNotice}</p>
+              <p className="mt-0.5 text-[#475569]">{pick(activeChild.publicDelayReason)}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setDownloadNotice(true)}
-              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors whitespace-nowrap"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>{t.orders.secureDownload}</span>
-            </button>
           </div>
-          {downloadNotice && (
-            <p className="text-xs text-emerald-900 border-t border-emerald-200 pt-2.5">
-              {t.orders.preparingDownload} <span className="font-mono">{child.finalOutputName}</span>.
-            </p>
+        )}
+
+        {/* Final Output Deliverable */}
+        {activeChild.finalOutputName && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/75 p-4 space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-emerald-950">{t.orders.finalOutput}</p>
+                <p className="mt-0.5 font-mono text-xs text-emerald-800 truncate">
+                  {activeChild.finalOutputName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDownloadNotice(true)}
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>{t.orders.secureDownload}</span>
+              </button>
+            </div>
+            {downloadNotice && (
+              <p className="text-xs text-emerald-900 border-t border-emerald-200 pt-2">
+                {t.orders.preparingDownload}{' '}
+                <span className="font-mono">{activeChild.finalOutputName}</span>.
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Activity Timeline & Submitted Documents */}
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
+        <section className="lg:col-span-7 rounded-2xl border border-[#E2EAF4] bg-white p-4 sm:p-6">
+          <h3 className="text-sm sm:text-base font-bold text-[#0D2554]">
+            {labels.activityTimeline}
+          </h3>
+          {activeChild.timeline.length === 0 ? (
+            <p className="mt-3 text-xs text-[#64748B]">{labels.noEventsYet}</p>
+          ) : (
+            <ol className="mt-4 space-y-0">
+              {activeChild.timeline.map((event, idx) => {
+                const isLast = idx === activeChild.timeline.length - 1;
+                return (
+                  <li key={event.id} className="relative flex gap-3 pb-4 last:pb-0">
+                    {!isLast && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-[5px] top-3.5 bottom-0 w-px bg-[#E2EAF4]"
+                      />
+                    )}
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full border-2 ${
+                        isLast
+                          ? 'border-[#1662D4] bg-[#1662D4]'
+                          : 'border-[#93C5FD] bg-white'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                        <p className="text-[13px] font-semibold text-[#0D2554]">
+                          {pick(event.title)}
+                        </p>
+                        <span className="font-mono text-[11px] text-[#64748B] shrink-0">
+                          {event.timestamp}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-[#475569]">
+                        {pick(event.detail)}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
           )}
-        </div>
-      )}
+        </section>
 
-      {/* Timeline & Linked Documents */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7 fintech-card rounded-2xl p-5 sm:p-6">
-          <h2 className="text-base font-bold text-[#0F172A]">{t.orders.eventTimeline}</h2>
-          <ol className="mt-4 space-y-4">
-            {child.timeline.map((event) => (
-              <li key={event.id} className="border-b border-slate-100 pb-4 last:border-b-0 last:pb-0">
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                  <span className="font-semibold text-[#0F172A]">{pick(event.title)}</span>
-                  <span className="font-mono shrink-0">{event.timestamp}</span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">{pick(event.detail)}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <section className="lg:col-span-5 rounded-2xl border border-[#E2EAF4] bg-white p-4 sm:p-6 space-y-4">
+          <h3 className="text-sm sm:text-base font-bold text-[#0D2554]">
+            {labels.submittedDocuments}
+          </h3>
+          {activeChild.linkedDocLabels.length === 0 ? (
+            <p className="text-xs text-[#64748B]">{labels.noDocsYet}</p>
+          ) : (
+            <ul className="divide-y divide-[#EDF2F7]">
+              {activeChild.linkedDocLabels.map((docName) => (
+                <li
+                  key={docName}
+                  className="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0 text-xs text-[#334155]"
+                >
+                  <FileText className="h-4 w-4 shrink-0 text-[#1662D4]" aria-hidden="true" />
+                  <span className="font-mono truncate">{docName}</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
-        <div className="lg:col-span-5 fintech-card rounded-2xl p-5 sm:p-6 space-y-4">
-          <h2 className="text-base font-bold text-[#0F172A]">{t.orders.relevantDocs}</h2>
-          <ul className="divide-y divide-slate-100">
-            {child.linkedDocLabels.map((docName) => (
-              <li key={docName} className="py-2.5 flex items-center gap-2.5 text-xs text-slate-700">
-                <FileText className="h-4 w-4 shrink-0 text-[#2563EB]" aria-hidden="true" />
-                <span className="font-mono truncate">{docName}</span>
-              </li>
-            ))}
-          </ul>
-
-          {child.submittedFormDetails && child.submittedFormDetails.length > 0 && (
-            <div className="border-t border-slate-100 pt-3 space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Submitted Application Details
-              </h3>
+          {activeChild.submittedFormDetails && activeChild.submittedFormDetails.length > 0 && (
+            <div className="border-t border-[#EDF2F7] pt-3.5 space-y-2">
+              <h4 className="text-xs font-semibold text-[#0D2554]">
+                {labels.applicationDetails}
+              </h4>
               <dl className="space-y-1.5 text-xs">
-                {child.submittedFormDetails.map((field) => (
-                  <div key={field.label} className="flex items-start justify-between gap-2">
-                    <dt className="text-slate-500">{field.label}</dt>
-                    <dd className="font-semibold text-[#0F172A] text-right">{field.value}</dd>
+                {activeChild.submittedFormDetails.map((field) => (
+                  <div key={field.label} className="flex items-start justify-between gap-3">
+                    <dt className="text-[#64748B]">{field.label}</dt>
+                    <dd className="font-medium text-[#0D2554] text-right">{field.value}</dd>
                   </div>
                 ))}
               </dl>
             </div>
           )}
 
-          <p className="text-[11px] text-slate-500 pt-2 border-t border-slate-100">
-            Internal team notes are strictly private to Owner/Admin and never appear in customer records.
+          <p className="border-t border-[#EDF2F7] pt-3 text-[11px] leading-relaxed text-[#64748B]">
+            {labels.privacyNote}
           </p>
-        </div>
+        </section>
       </div>
     </div>
+  );
+};
+
+export const ParentOrderDetailPage: React.FC = () => {
+  const {parentOrderId} = useParams();
+  return <OrderDetailView parentOrderId={parentOrderId} />;
+};
+
+export const ChildOrderDetailPage: React.FC = () => {
+  const {parentOrderId, childOrderId} = useParams();
+  return (
+    <OrderDetailView
+      parentOrderId={parentOrderId}
+      initialChildOrderId={childOrderId}
+    />
   );
 };
 
