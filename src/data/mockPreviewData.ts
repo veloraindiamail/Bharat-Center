@@ -53,7 +53,7 @@ export interface MockChildServiceOrder {
   feeSnapshotInr: number;
   status: OrderStatus;
   tracker: TrackerStepState;
-  stepDates?: Partial<Record<keyof TrackerStepState, string>>;
+  stepDates?: Partial<Record<keyof TrackerStepState | 'processed', string>>;
   estimatedCompletionDate?: string;
   etaText: BilingualText;
   publicDelayReason?: BilingualText;

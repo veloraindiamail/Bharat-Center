@@ -295,6 +295,9 @@ export function buildParentOrderFromCheckout(
     const todayShort = formatShortDayMonth(now);
     const estDays = estimateServiceCompletionDays(srv.categorySlug, srv.slug);
     const estTeamDate = formatShortDayMonth(addWorkingDays(now.getTime(), 1));
+    const estProcessedDate = formatShortDayMonth(
+      addWorkingDays(now.getTime(), Math.max(2, estDays - 1))
+    );
     const estFinalDateObj = addWorkingDays(now.getTime(), estDays);
     const estFinalDateShort = formatShortDayMonth(estFinalDateObj);
     const estFinalDateFull = `${String(estFinalDateObj.getDate()).padStart(2, '0')} ${estFinalDateObj.toLocaleString('en-US', {month: 'short'})} ${estFinalDateObj.getFullYear()}`;
@@ -320,12 +323,13 @@ export function buildParentOrderFromCheckout(
         detailsCompleted: todayShort,
         paymentCompleted: todayShort,
         teamProcessing: `Est. ${estTeamDate}`,
+        processed: `Est. ${estProcessedDate}`,
         finalOutputReady: `Est. ${estFinalDateShort}`,
       },
       estimatedCompletionDate: estFinalDateFull,
       etaText: {
-        en: 'Payment verified · Queued for Bharat Center team review',
-        hi: 'भुगतान सत्यापित · भारत सेंटर टीम समीक्षा हेतु कतार में',
+        en: 'Payment verified · Waiting for team to accept your order',
+        hi: 'भुगतान सत्यापित · टीम द्वारा ऑर्डर स्वीकार किए जाने की प्रतीक्षा',
       },
       linkedDocLabels,
       applicantMobile: cleanMobile,
@@ -393,12 +397,16 @@ export function applyChildStatusTransition(
 
         const todayShort = formatShortDayMonth(now);
         const estDays = estimateServiceCompletionDays(child.categorySlug, child.serviceSlug);
-        const estFinalDateObj = addWorkingDays(parent.createdAtMs ?? now.getTime(), estDays);
+        const baseMs = parent.createdAtMs ?? now.getTime();
+        const estProcessedShort = formatShortDayMonth(
+          addWorkingDays(baseMs, Math.max(2, estDays - 1))
+        );
+        const estFinalDateObj = addWorkingDays(baseMs, estDays);
         const estFinalShort = formatShortDayMonth(estFinalDateObj);
         const estFinalFull = `${String(estFinalDateObj.getDate()).padStart(2, '0')} ${estFinalDateObj.toLocaleString('en-US', {month: 'short'})} ${estFinalDateObj.getFullYear()}`;
 
         let nextTracker = {...child.tracker};
-        let nextStepDates = {
+        let nextStepDates: NonNullable<MockChildServiceOrder['stepDates']> = {
           ...(child.stepDates ?? {}),
           documentsUploaded: child.stepDates?.documentsUploaded ?? todayShort,
           detailsCompleted: child.stepDates?.detailsCompleted ?? todayShort,
@@ -425,12 +433,13 @@ export function applyChildStatusTransition(
           nextStepDates = {
             ...nextStepDates,
             teamProcessing: `Est. ${formatShortDayMonth(addWorkingDays(now.getTime(), 1))}`,
+            processed: `Est. ${estProcessedShort}`,
             finalOutputReady: `Est. ${estFinalShort}`,
           };
           nextEstimatedCompletionDate = estFinalFull;
           nextEta = {
-            en: 'Payment verified · Queued for Bharat Center team review',
-            hi: 'भुगतान सत्यापित · भारत सेंटर टीम समीक्षा हेतु कतार में',
+            en: 'Payment verified · Waiting for team to accept your order',
+            hi: 'भुगतान सत्यापित · टीम द्वारा ऑर्डर स्वीकार किए जाने की प्रतीक्षा',
           };
         } else if (nextStatus === 'Processing') {
           nextTracker = {
@@ -440,13 +449,17 @@ export function applyChildStatusTransition(
           };
           nextStepDates = {
             ...nextStepDates,
-            teamProcessing: todayShort,
+            teamProcessing:
+              nextStepDates.teamProcessing && !/^Est\.?/i.test(nextStepDates.teamProcessing)
+                ? nextStepDates.teamProcessing
+                : todayShort,
+            processed: `Est. ${estProcessedShort}`,
             finalOutputReady: `Est. ${estFinalShort}`,
           };
           nextEstimatedCompletionDate = estFinalFull;
           nextEta = {
-            en: 'In progress with Bharat Center specialist team',
-            hi: 'भारत सेंटर विशेषज्ञ टीम द्वारा प्रोसेसिंग जारी है',
+            en: 'Team assigned · Your application is actively being processed',
+            hi: 'टीम नियुक्त · आपके आवेदन पर काम जारी है',
           };
           eventTitle = {
             en: 'Processing started by Bharat Center team',
@@ -467,15 +480,19 @@ export function applyChildStatusTransition(
           nextStepDates = {
             ...nextStepDates,
             teamProcessing:
-              nextStepDates.teamProcessing && !nextStepDates.teamProcessing.startsWith('Est.')
+              nextStepDates.teamProcessing && !/^Est\.?/i.test(nextStepDates.teamProcessing)
                 ? nextStepDates.teamProcessing
+                : todayShort,
+            processed:
+              nextStepDates.processed && !/^Est\.?/i.test(nextStepDates.processed)
+                ? nextStepDates.processed
                 : todayShort,
             finalOutputReady: todayShort,
           };
           nextEstimatedCompletionDate = completedDate;
           nextEta = {
-            en: `Completed on ${completedDate}`,
-            hi: `${completedDate} को पूर्ण`,
+            en: `Completed on ${completedDate} · Final PDF ready below`,
+            hi: `${completedDate} को पूर्ण · अंतिम PDF नीचे डाउनलोड करें`,
           };
           nextOutput = child.finalOutputName ?? `${child.id}-Acknowledgement-Receipt.pdf`;
           eventTitle = {

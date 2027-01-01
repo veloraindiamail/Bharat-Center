@@ -12,9 +12,7 @@ import {
   ListFilter,
   LogIn,
   Package,
-  Receipt,
   RotateCcw,
-  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -24,7 +22,7 @@ import {
 import {useLocalization} from '../i18n/LocalizationContext';
 import {usePreviewState} from '../context/PreviewStateContext';
 import {FiveStepHorizontalTracker} from '../components/FiveStepHorizontalTracker';
-import {StatusLabel} from '../components/StatusLabel';
+import {StatusLabel, getParentDisplayStatus} from '../components/StatusLabel';
 import {ServicePillGrid} from '../components/ServicePillGrid';
 import {PaymentGatewayCheckout} from '../components/PaymentGatewayCheckout';
 import {downloadOrderReceiptPdf} from '../utils/generateOrderReceiptPdf';
@@ -149,7 +147,12 @@ export const CustomerDashboardHome: React.FC = () => {
                   <span className="text-sm font-semibold text-[#0F172A]">{pick(child.serviceTitle)}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <StatusLabel status={child.status} />
+                  <StatusLabel
+                    status={child.status}
+                    adminHandler={child.adminHandler}
+                    tracker={child.tracker}
+                    badge
+                  />
                   <Link
                     to={`/orders/${child.parentOrderId}/service/${child.id}`}
                     className="text-xs font-semibold text-[#2563EB] hover:underline whitespace-nowrap"
@@ -158,7 +161,18 @@ export const CustomerDashboardHome: React.FC = () => {
                   </Link>
                 </div>
               </div>
-              <FiveStepHorizontalTracker tracker={child.tracker} status={child.status} compact />
+              <FiveStepHorizontalTracker
+                tracker={child.tracker}
+                status={child.status}
+                adminHandler={child.adminHandler}
+                stepDates={child.stepDates}
+                estimatedCompletionDate={child.estimatedCompletionDate}
+                orderCreatedAtMs={latestOrder.createdAtMs}
+                orderCreatedAtLabel={latestOrder.createdAt}
+                categorySlug={child.categorySlug}
+                serviceSlug={child.serviceSlug}
+                compact
+              />
             </div>
             ))}
           </div>
@@ -711,8 +725,7 @@ export const OrdersListPage: React.FC = () => {
         ) : (
           <div className="space-y-2.5">
             {filteredParents.map((parent) => {
-              const completed = isOrderCompleted(parent);
-              const cancelled = isOrderCancelled(parent);
+              const displayStatus = getParentDisplayStatus(parent);
               const serviceSummary =
                 parent.children.length === 1
                   ? pick(parent.children[0].serviceTitle)
@@ -741,26 +754,31 @@ export const OrdersListPage: React.FC = () => {
                     </p>
                   </div>
 
-                  {/* Right: Total Amount, Single Status Badge, Chevron */}
+                  {/* Right: Total Amount, Dynamic 3-State Status Badge, Chevron */}
                   <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
                     <div className="flex flex-col items-end gap-1">
                       <span className="font-mono text-sm sm:text-[15px] font-bold text-[#0D2554] tabular-nums">
                         ₹{parent.totalSnapshotInr}
                       </span>
-                      {completed ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#E8F8EF] px-2 py-0.5 text-[11px] font-semibold text-[#15803D] whitespace-nowrap">
+                      {displayStatus === 'completed' ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[#E8F8EF] px-2 py-0.5 text-[11px] font-semibold text-[#15803D] ring-1 ring-inset ring-emerald-200/80 whitespace-nowrap">
                           <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>{t.orders.completedBadge}</span>
                         </span>
-                      ) : cancelled ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 whitespace-nowrap">
+                      ) : displayStatus === 'cancelled' ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200 whitespace-nowrap">
                           <XCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>{labels.cancelledLabel}</span>
                         </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#EEF5FF] px-2 py-0.5 text-[11px] font-semibold text-[#1662D4] whitespace-nowrap">
+                      ) : displayStatus === 'in_progress' ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700 ring-1 ring-inset ring-orange-200/80 whitespace-nowrap">
                           <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>{t.orders.inProgressBadge}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 ring-1 ring-inset ring-red-200/80 whitespace-nowrap">
+                          <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{t.status.pending}</span>
                         </span>
                       )}
                     </div>
@@ -808,7 +826,6 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
   const {locale, t, pick} = useLocalization();
   const labels = ORDER_UI_LABELS[locale] ?? ORDER_UI_LABELS.en;
   const {orders, ordersLoading} = usePreviewState();
-  const [showReceipt, setShowReceipt] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState(false);
   const [receiptDownloaded, setReceiptDownloaded] = useState(false);
 
@@ -895,89 +912,32 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            <div className="text-right mr-1 sm:mr-1.5">
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right">
               <p className="font-mono text-xl sm:text-2xl font-bold text-[#0D2554] tabular-nums">
                 ₹{parent.totalSnapshotInr}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => setShowReceipt((prev) => !prev)}
-              aria-expanded={showReceipt}
-              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                showReceipt
-                  ? 'border-[#1662D4] bg-[#EEF5FF] text-[#1662D4]'
-                  : 'border-[#CBD9EC] bg-white text-[#0D2554] hover:border-[#1662D4] hover:text-[#1662D4]'
-              }`}
-            >
-              {showReceipt ? (
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{showReceipt ? labels.closeReceipt : labels.receipt}</span>
-            </button>
-            <button
-              type="button"
               onClick={handleDownloadPdfReceipt}
-              aria-label="Download PDF Receipt"
+              aria-label={`${labels.receipt} — Download PDF`}
               title="Download PDF Receipt"
-              className={`inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[40px] items-center justify-between gap-2.5 rounded-xl border px-3.5 text-xs sm:text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap active:scale-[0.98] ${
                 receiptDownloaded
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
                   : 'border-[#CBD9EC] bg-white text-[#0D2554] hover:border-[#1662D4] hover:bg-[#EEF5FF] hover:text-[#1662D4]'
               }`}
             >
+              <span>{labels.receipt}</span>
               {receiptDownloaded ? (
-                <Check className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+                <Check className="h-4 w-4 shrink-0 stroke-[2.5]" aria-hidden="true" />
               ) : (
-                <Download className="h-4 w-4" aria-hidden="true" />
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
             </button>
           </div>
         </div>
-
-        {/* Collapsible Compact Receipt Summary */}
-        {showReceipt && (
-          <div className="rounded-xl border border-[#E2EAF4] bg-[#F8FBFF] p-4 space-y-3 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2EAF4] pb-2.5">
-              <span className="font-semibold text-[#0D2554]">{t.orders.receiptSummary}</span>
-              <span className="text-[#64748B]">{t.orders.immutableSnapshot}</span>
-            </div>
-
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
-              {parent.receiptRef && (
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B]">{t.orders.receiptRef}</dt>
-                  <dd className="font-mono font-semibold text-[#0D2554]">{parent.receiptRef}</dd>
-                </div>
-              )}
-              {parent.paymentReference && (
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B]">{labels.paymentRefLabel}</dt>
-                  <dd className="font-mono font-semibold text-[#0D2554] truncate max-w-[180px]">
-                    {parent.paymentReference}
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            <div className="border-t border-[#E2EAF4] pt-2.5 space-y-1.5">
-              {parent.children.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-3">
-                  <span className="text-[#334155] truncate">
-                    {pick(item.serviceTitle)}{' '}
-                    <span className="font-mono text-[11px] text-[#64748B]">({item.id})</span>
-                  </span>
-                  <span className="font-mono font-semibold text-[#0D2554] tabular-nums shrink-0">
-                    ₹{item.feeSnapshotInr}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </section>
 
       {/* Multi-Service Switchable Tabs (shown only for 2+ services in one checkout) */}
@@ -1030,13 +990,19 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
               <span>{pick(activeChild.etaText)}</span>
             </p>
           </div>
-          <StatusLabel status={activeChild.status} />
+          <StatusLabel
+            status={activeChild.status}
+            adminHandler={activeChild.adminHandler}
+            tracker={activeChild.tracker}
+            badge
+          />
         </div>
 
         <div className="border-t border-[#EDF2F7] pt-5">
           <FiveStepHorizontalTracker
             tracker={activeChild.tracker}
             status={activeChild.status}
+            adminHandler={activeChild.adminHandler}
             stepDates={activeChild.stepDates}
             estimatedCompletionDate={activeChild.estimatedCompletionDate}
             orderCreatedAtMs={parent.createdAtMs}
@@ -1044,6 +1010,7 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
             categorySlug={activeChild.categorySlug}
             serviceSlug={activeChild.serviceSlug}
             statusNote={pick(activeChild.etaText)}
+            finalOutputName={activeChild.finalOutputName}
           />
         </div>
 
