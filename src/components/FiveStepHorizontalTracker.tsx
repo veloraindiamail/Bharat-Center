@@ -279,7 +279,6 @@ export const FiveStepHorizontalTracker: React.FC<FiveStepHorizontalTrackerProps>
   const displayBucket = getChildDisplayStatus({status, adminHandler, tracker});
   const isCompleted = displayBucket === 'completed';
   const isInProgress = displayBucket === 'in_progress';
-  const isPending = displayBucket === 'pending';
   const isNeedInfo = status === 'Need Information';
   const isExternalProcessing = status === 'External Processing';
 
@@ -416,9 +415,9 @@ export const FiveStepHorizontalTracker: React.FC<FiveStepHorizontalTrackerProps>
               step.done && nextDone
                 ? 'bg-emerald-600'
                 : step.done && nextActive
-                  ? isPending
-                    ? 'bg-gradient-to-r from-emerald-500 to-red-400'
-                    : 'bg-gradient-to-r from-emerald-500 to-orange-400'
+                  ? isNeedInfo
+                    ? 'bg-gradient-to-r from-emerald-500 to-amber-400'
+                    : 'bg-gradient-to-r from-emerald-500 to-[#1662D4]'
                   : step.done
                     ? 'bg-emerald-300'
                     : 'bg-slate-200';
@@ -426,25 +425,25 @@ export const FiveStepHorizontalTracker: React.FC<FiveStepHorizontalTrackerProps>
             const circleClass = step.done
               ? 'border-emerald-600 bg-emerald-600 text-white'
               : isActive
-                ? isPending
-                  ? 'border-red-500 bg-red-50 text-red-700 ring-4 ring-red-100'
-                  : 'border-orange-500 bg-orange-50 text-orange-700 ring-4 ring-orange-100'
+                ? isNeedInfo
+                  ? 'border-amber-500 bg-amber-50 text-amber-700 ring-4 ring-amber-100'
+                  : 'border-[#1662D4] bg-white text-[#1662D4] ring-4 ring-[#1662D4]/15'
                 : 'border-slate-200 bg-slate-50 text-slate-400';
 
             const titleClass = step.done
               ? 'text-[#0D2554] font-semibold'
               : isActive
-                ? isPending
-                  ? 'text-red-700 font-semibold'
-                  : 'text-orange-700 font-semibold'
+                ? isNeedInfo
+                  ? 'text-amber-700 font-semibold'
+                  : 'text-[#1662D4] font-semibold'
                 : 'text-slate-400 font-medium';
 
             const dateClass = step.done
               ? 'text-emerald-700 font-medium'
               : isActive
-                ? isPending
-                  ? 'text-red-600 font-medium'
-                  : 'text-orange-600 font-medium'
+                ? isNeedInfo
+                  ? 'text-amber-700 font-medium'
+                  : 'text-[#1662D4] font-medium'
                 : 'text-slate-400';
 
             return (
@@ -512,12 +511,12 @@ export const FiveStepHorizontalTracker: React.FC<FiveStepHorizontalTrackerProps>
       {isExternalProcessing && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-orange-200 bg-orange-50/75 px-3.5 py-2.5 text-xs text-orange-950"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/75 px-3.5 py-2.5 text-xs text-amber-950"
         >
-          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" aria-hidden="true" />
+          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
           <div className="min-w-0">
-            <p className="font-semibold text-orange-900">{t.tracker.externalProcessingBanner}</p>
-            <p className="mt-0.5 text-orange-800">{t.tracker.externalProcessingDetail}</p>
+            <p className="font-semibold text-amber-900">{t.tracker.externalProcessingBanner}</p>
+            <p className="mt-0.5 text-amber-800">{t.tracker.externalProcessingDetail}</p>
           </div>
         </div>
       )}
@@ -528,21 +527,17 @@ export const FiveStepHorizontalTracker: React.FC<FiveStepHorizontalTrackerProps>
           className={`flex items-start gap-3 rounded-xl border px-4 py-3.5 ${
             isCompleted
               ? 'border-emerald-200 bg-emerald-50/75'
-              : isPending
-                ? 'border-red-200/90 bg-red-50/60'
-                : isNeedInfo
-                  ? 'border-amber-200 bg-amber-50/75'
-                  : 'border-orange-200/90 bg-orange-50/60'
+              : isNeedInfo
+                ? 'border-amber-200 bg-amber-50/75'
+                : 'border-[#DCE8FA] bg-[#F3F8FF]'
           }`}
         >
           {isCompleted ? (
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-          ) : isPending ? (
-            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
           ) : isNeedInfo ? (
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
           ) : (
-            <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-orange-600" aria-hidden="true" />
+            <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-[#1662D4]" aria-hidden="true" />
           )}
 
           <div className="min-w-0 space-y-0.5">
@@ -550,11 +545,9 @@ export const FiveStepHorizontalTracker: React.FC<FiveStepHorizontalTrackerProps>
               className={`text-sm font-bold ${
                 isCompleted
                   ? 'text-emerald-950'
-                  : isPending
-                    ? 'text-red-950'
-                    : isNeedInfo
-                      ? 'text-amber-950'
-                      : 'text-orange-950'
+                  : isNeedInfo
+                    ? 'text-amber-950'
+                    : 'text-[#0D2554]'
               }`}
             >
               {summaryHeadline}
@@ -563,11 +556,9 @@ export const FiveStepHorizontalTracker: React.FC<FiveStepHorizontalTrackerProps>
               className={`text-xs leading-relaxed ${
                 isCompleted
                   ? 'text-emerald-800'
-                  : isPending
-                    ? 'text-red-800'
-                    : isNeedInfo
-                      ? 'text-amber-900'
-                      : 'text-orange-800'
+                  : isNeedInfo
+                    ? 'text-amber-900'
+                    : 'text-[#475569]'
               }`}
             >
               {resolvedNote}
