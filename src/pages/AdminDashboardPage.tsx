@@ -5,8 +5,10 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Clock,
+  CreditCard,
   Download,
   Eye,
   FileText,
@@ -14,6 +16,7 @@ import {
   Headphones,
   Info,
   LogOut,
+  MapPin,
   Megaphone,
   Pencil,
   Phone,
@@ -24,8 +27,10 @@ import {
   Shield,
   SlidersHorizontal,
   Trash2,
+  User,
   Users,
   X,
+  XCircle,
 } from 'lucide-react';
 import {type SubServiceOption} from '../data/mockCatalogue';
 import type {OrderStatus, UploadedOrderDocument} from '../data/mockPreviewData';
@@ -47,6 +52,53 @@ const TIME_FILTER_OPTIONS: Array<{id: TimeFilterOption; label: string; shortLabe
   {id: '1m', label: 'Last 1 Month', shortLabel: 'Last 1 Month'},
   {id: 'custom', label: 'Custom Date', shortLabel: 'Custom Date'},
 ];
+
+const INDIAN_STATE_ABBR: Record<string, string> = {
+  'andhra pradesh': 'AP',
+  'arunachal pradesh': 'AR',
+  assam: 'AS',
+  bihar: 'BR',
+  chhattisgarh: 'CG',
+  delhi: 'DL',
+  'nct of delhi': 'DL',
+  goa: 'GA',
+  gujarat: 'GJ',
+  haryana: 'HR',
+  'himachal pradesh': 'HP',
+  'jammu and kashmir': 'JK',
+  jharkhand: 'JH',
+  karnataka: 'KA',
+  kerala: 'KL',
+  ladakh: 'LA',
+  'madhya pradesh': 'MP',
+  maharashtra: 'MH',
+  manipur: 'MN',
+  meghalaya: 'ML',
+  mizoram: 'MZ',
+  nagaland: 'NL',
+  odisha: 'OD',
+  punjab: 'PB',
+  rajasthan: 'RJ',
+  sikkim: 'SK',
+  'tamil nadu': 'TN',
+  telangana: 'TS',
+  tripura: 'TR',
+  'uttar pradesh': 'UP',
+  uttarakhand: 'UK',
+  'west bengal': 'WB',
+  chandigarh: 'CH',
+  puducherry: 'PY',
+};
+
+function formatCompactLocation(district?: string, state?: string): string {
+  const cleanDistrict = (district ?? '').trim();
+  const cleanState = (state ?? '').trim();
+  const abbr = cleanState
+    ? INDIAN_STATE_ABBR[cleanState.toLowerCase()] ?? cleanState
+    : '';
+  if (cleanDistrict && abbr) return `${cleanDistrict}, ${abbr}`;
+  return cleanDistrict || abbr || '—';
+}
 
 const MONTH_INDEX: Record<string, number> = {
   jan: 0,
@@ -286,6 +338,7 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
   const [filterDropdownOpen, setFilterDropdownOpen] = useState(false);
   const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
   const [selectedOverviewOrderId, setSelectedOverviewOrderId] = useState<string | null>(null);
+  const [selectedUnassignedOrderId, setSelectedUnassignedOrderId] = useState<string | null>(null);
   const [previewDocContext, setPreviewDocContext] = useState<PreviewDocContext | null>(null);
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const [broadcastModalOpen, setBroadcastModalOpen] = useState(false);
@@ -415,6 +468,17 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
     };
   }, []);
 
+  useEffect(() => {
+    if (!selectedUnassignedOrderId) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !previewDocContext) {
+        setSelectedUnassignedOrderId(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedUnassignedOrderId, previewDocContext]);
+
   const handleToggleSupportResolved = (ticketId: string) => {
     toggleSupportRequestResolved(ticketId);
   };
@@ -524,13 +588,19 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
   );
 
   const pendingQueue = allChildren.filter(
-    (c) => c.status === 'Pending' || c.adminHandler === 'unassigned'
+    (c) =>
+      !['Completed', 'Cancelled', 'Rejected / Unable to Process'].includes(c.status) &&
+      (c.status === 'Pending' || c.adminHandler === 'unassigned')
   );
   const processingCount = allChildren.filter((c) =>
-    ['Processing', 'Under Review', 'Submitted', 'External Processing'].includes(c.status)
+    ['Processing', 'Under Review', 'Submitted', 'External Processing', 'Need Information'].includes(
+      c.status
+    )
   ).length;
   const completedCount = allChildren.filter((c) => c.status === 'Completed').length;
-  const totalRevenue = orders.reduce((sum, p) => sum + p.totalSnapshotInr, 0);
+  const totalRevenue = orders
+    .filter((p) => p.paymentStatus === 'Paid' || p.paymentStatus === 'Verified Paid')
+    .reduce((sum, p) => sum + (Number(p.totalSnapshotInr) || 0), 0);
 
   const filteredOrders = allChildren.filter((item) => {
     if (!matchesTimeFilter(item.createdAt, timeFilter, customDate)) return false;
@@ -555,6 +625,25 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
   const selectedOverviewOrder = selectedOverviewOrderId
     ? allChildren.find((item) => item.id === selectedOverviewOrderId) ?? null
     : null;
+
+  const selectedUnassignedOrder = selectedUnassignedOrderId
+    ? allChildren.find((item) => item.id === selectedUnassignedOrderId) ?? null
+    : null;
+
+  const handleUnassignedQueueAction = (
+    parentOrderId: string,
+    childOrderId: string,
+    nextStatus: OrderStatus,
+    closeDrawer = false
+  ) => {
+    updateChildOrderStatus(parentOrderId, childOrderId, nextStatus);
+    const shortLabel =
+      nextStatus === 'Rejected / Unable to Process' ? 'Rejected' : nextStatus;
+    showAdminToast(`${childOrderId} moved to ${shortLabel}.`);
+    if (closeDrawer || selectedUnassignedOrderId === childOrderId) {
+      setSelectedUnassignedOrderId(null);
+    }
+  };
 
   const renderStatusControls = (
     parentOrderId: string,
@@ -1579,161 +1668,142 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
         )}
 
         {section === 'unassigned' && (
-          <div className="fintech-card rounded-2xl p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="fintech-card rounded-2xl overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
               <div>
                 <h2 className="text-base font-bold text-[#0F172A]">
                   Pending &amp; Unassigned Orders Queue ({pendingQueue.length})
                 </h2>
-                <p className="mt-1 text-xs text-slate-600">
-                  Newly paid orders arrive here automatically. Move them to Processing or Completed to update the customer live.
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Click any row to view full details &amp; documents, or take instant action.
                 </p>
               </div>
             </div>
 
             {pendingQueue.length === 0 ? (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-6 text-center space-y-1.5">
-                <CheckCircle2 className="mx-auto h-6 w-6 text-emerald-600" aria-hidden="true" />
-                <p className="text-sm font-bold text-emerald-950">All caught up!</p>
-                <p className="text-xs text-emerald-800">
-                  There are no pending or unassigned orders right now.
-                </p>
+              <div className="p-6">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-6 text-center space-y-1.5">
+                  <CheckCircle2 className="mx-auto h-6 w-6 text-emerald-600" aria-hidden="true" />
+                  <p className="text-sm font-bold text-emerald-950">All caught up!</p>
+                  <p className="text-xs text-emerald-800">
+                    There are no pending or unassigned orders right now.
+                  </p>
+                </div>
               </div>
             ) : (
-              pendingQueue.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-[#2563EB]">
-                        {item.id} · {pick(item.serviceTitle)}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold border ${
-                          item.paymentStatus === 'Paid' || item.paymentStatus === 'Verified Paid'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
-                            : 'bg-amber-50 text-amber-700 border-amber-200/70'
-                        }`}
-                      >
-                        ₹{item.feeSnapshotInr} · {item.paymentStatus}
-                      </span>
-                      {item.razorpayPaymentId && (
-                        <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
-                          {item.razorpayPaymentId}
+              <div className="divide-y divide-slate-100 bg-white">
+                {pendingQueue.map((item) => {
+                  const isPaid =
+                    item.paymentStatus === 'Paid' || item.paymentStatus === 'Verified Paid';
+                  const locationText = formatCompactLocation(
+                    item.customerDistrict,
+                    item.customerState
+                  );
+
+                  return (
+                    <div
+                      key={item.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedUnassignedOrderId(item.id)}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedUnassignedOrderId(item.id);
+                        }
+                      }}
+                      className="group flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 px-5 py-3 hover:bg-blue-50/40 focus:outline-none focus:bg-blue-50/50 transition-colors cursor-pointer"
+                    >
+                      {/* Left / Main Single-Line Summary */}
+                      <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-2.5 gap-y-1.5 min-w-0 flex-1">
+                        <span className="font-mono text-xs font-bold text-[#2563EB] shrink-0 whitespace-nowrap">
+                          {item.id}
                         </span>
-                      )}
-                    </div>
-                    {renderStatusControls(item.parentOrderId, item.id, item.status)}
-                  </div>
-
-                  <p className="text-xs text-slate-600">
-                    Customer: <strong className="text-[#0F172A]">{item.customerName}</strong>
-                    {item.applicantMobile || item.parentApplicantMobile
-                      ? ` · ${item.applicantMobile ?? item.parentApplicantMobile}`
-                      : ''}{' '}
-                    · {item.customerDistrict}, {item.customerState} ·{' '}
-                    <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
-                      <Clock className="h-3 w-3" aria-hidden="true" />
-                      {item.status}
-                    </span>
-                  </p>
-
-                  {item.submittedFormDetails && item.submittedFormDetails.length > 0 && (
-                    <div className="flex flex-wrap gap-2 text-[11px]">
-                      {item.submittedFormDetails.map((f) => (
+                        <span className="text-slate-300 hidden sm:inline shrink-0" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="text-xs font-semibold text-[#0F172A] truncate max-w-[180px] shrink-0">
+                          {pick(item.serviceTitle)}
+                        </span>
                         <span
-                          key={f.label}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-700"
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold border shrink-0 whitespace-nowrap tabular-nums ${
+                            isPaid
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                              : 'bg-amber-50 text-amber-700 border-amber-200/80'
+                          }`}
                         >
-                          <strong className="text-slate-500">{f.label}:</strong> {f.value}
+                          ₹{item.feeSnapshotInr} · {item.paymentStatus}
                         </span>
-                      ))}
-                    </div>
-                  )}
+                        <span className="text-xs text-slate-600 truncate min-w-0">
+                          <span className="font-semibold text-[#0F172A]">
+                            {item.customerName}
+                          </span>
+                          <span className="text-slate-400"> · </span>
+                          <span>{locationText}</span>
+                        </span>
+                        <span className="shrink-0">
+                          <StatusLabel status={item.status} adminHandler={item.adminHandler} badge />
+                        </span>
+                      </div>
 
-                  {item.uploadedDocuments && item.uploadedDocuments.length > 0 && (
-                    <div className="space-y-1.5">
-                      {item.uploadedDocuments.length >= 2 && (
-                        <div className="flex justify-end">
-                          <button
-                            type="button"
-                            disabled={downloadingKey === `all:${item.id}`}
-                            onClick={() =>
-                              void handleDownloadAllDocuments(
-                                item.uploadedDocuments ?? [],
-                                item.id,
-                                item.customerName
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 transition-colors cursor-pointer"
-                          >
-                            <Download className="h-3 w-3" aria-hidden="true" />
-                            <span>
-                              {downloadingKey === `all:${item.id}`
-                                ? 'Downloading...'
-                                : 'Download All'}
-                            </span>
-                          </button>
-                        </div>
-                      )}
-                      <div className="flex flex-wrap gap-2">
-                        {item.uploadedDocuments.map((doc) => {
-                          const docSource = getDocumentSourceUrl(doc);
-                          const isImg = isImageDocument(doc);
-                          const isBusy =
-                            downloadingKey === `${item.id}:${doc.id}` ||
-                            downloadingKey === `all:${item.id}`;
-                          return (
-                            <div
-                              key={doc.id}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-[11px] font-medium text-[#0D2554]"
-                            >
-                              <FileText
-                                className="h-3.5 w-3.5 text-[#1662D4] shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span className="font-mono">{doc.fileName}</span>
-                              {isImg && docSource && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setPreviewDocContext({
-                                      doc,
-                                      orderId: item.id,
-                                      customerName: item.customerName,
-                                    })
-                                  }
-                                  aria-label={`View ${doc.fileName}`}
-                                  className="inline-flex items-center gap-0.5 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#1662D4] hover:bg-blue-100 cursor-pointer"
-                                >
-                                  <Eye className="h-3 w-3" aria-hidden="true" />
-                                  <span>View</span>
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  void downloadSingleDocument(doc, item.id, item.customerName)
-                                }
-                                aria-label={`Download ${doc.fileName}`}
-                                className="inline-flex items-center gap-0.5 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#0F172A] hover:text-[#1662D4] disabled:opacity-60 cursor-pointer"
-                              >
-                                <Download className="h-3 w-3" aria-hidden="true" />
-                                <span>{isBusy ? '...' : 'Download'}</span>
-                              </button>
-                            </div>
-                          );
-                        })}
+                      {/* Right Quick Actions (stopPropagation prevents opening detail drawer) */}
+                      <div
+                        className="flex items-center gap-1.5 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleUnassignedQueueAction(
+                              item.parentOrderId,
+                              item.id,
+                              'Processing'
+                            );
+                          }}
+                          className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#1662D4] hover:border-[#1662D4] hover:bg-[#1662D4] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          Processing
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleUnassignedQueueAction(
+                              item.parentOrderId,
+                              item.id,
+                              'Completed'
+                            );
+                          }}
+                          className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:border-emerald-600 hover:bg-emerald-600 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          Completed
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleUnassignedQueueAction(
+                              item.parentOrderId,
+                              item.id,
+                              'Rejected / Unable to Process'
+                            );
+                          }}
+                          className="inline-flex items-center rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          Reject
+                        </button>
+                        <ChevronRight
+                          className="h-4 w-4 text-slate-300 group-hover:text-[#2563EB] transition-colors hidden sm:block ml-0.5 shrink-0"
+                          aria-hidden="true"
+                        />
                       </div>
                     </div>
-                  )}
-
-                  <p className="text-xs text-slate-500">{item.adminInternalNote}</p>
-                </div>
-              ))
+                  );
+                })}
+              </div>
             )}
           </div>
         )}
@@ -1970,13 +2040,353 @@ const AdminDashboardContent: React.FC<{onLogout: () => Promise<void>}> = ({onLog
         )}
       </div>
 
+      {/* Unassigned Order Details Drawer */}
+      {selectedUnassignedOrder && (() => {
+        const detail = selectedUnassignedOrder;
+        const isPaid =
+          detail.paymentStatus === 'Paid' || detail.paymentStatus === 'Verified Paid';
+        const formDetails = detail.submittedFormDetails ?? [];
+        const mothersNameField = formDetails.find((f) => /mother/i.test(f.label));
+        const otherFormDetails = formDetails.filter((f) => f !== mothersNameField);
+        const docs = detail.uploadedDocuments ?? [];
+        const mobileNumber = detail.applicantMobile ?? detail.parentApplicantMobile ?? '—';
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="unassigned-detail-title"
+            className="fixed inset-0 z-50 flex justify-end bg-slate-900/55 backdrop-blur-xs"
+            onClick={() => setSelectedUnassignedOrderId(null)}
+          >
+            <div
+              className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Drawer Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono font-bold text-[#2563EB]">{detail.id}</span>
+                    <span className="text-slate-300">|</span>
+                    <span className="font-mono text-[11px] text-slate-500">
+                      {detail.parentOrderId}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold border ${
+                        isPaid
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                          : 'bg-amber-50 text-amber-700 border-amber-200/80'
+                      }`}
+                    >
+                      ₹{detail.feeSnapshotInr} · {detail.paymentStatus}
+                    </span>
+                    <StatusLabel status={detail.status} adminHandler={detail.adminHandler} badge />
+                  </div>
+                  <h3
+                    id="unassigned-detail-title"
+                    className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] truncate"
+                  >
+                    {pick(detail.serviceTitle)}
+                  </h3>
+                  <p className="text-[11px] font-mono text-slate-500">{detail.createdAt}</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedUnassignedOrderId(null)}
+                  aria-label="Close order details"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#0F172A] transition-colors cursor-pointer"
+                >
+                  <X className="h-4.5 w-4.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              {/* Scrollable Body */}
+              <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 space-y-5">
+                {/* Core Applicant & Payment Details */}
+                <section className="space-y-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Order &amp; Applicant Details
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                        <User className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
+                        <span>Customer Name</span>
+                      </p>
+                      <p className="mt-0.5 font-semibold text-[#0F172A]">
+                        {detail.customerName}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                        <Phone className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
+                        <span>Mobile Number</span>
+                      </p>
+                      <p className="mt-0.5 font-mono font-semibold text-[#0F172A]">
+                        {mobileNumber}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                        <CreditCard className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                        <span>Payment ID</span>
+                      </p>
+                      <p className="mt-0.5 font-mono font-semibold text-[#0F172A] break-all">
+                        {detail.razorpayPaymentId || '—'}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+                      <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                        <MapPin className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
+                        <span>District / State</span>
+                      </p>
+                      <p className="mt-0.5 font-semibold text-[#0F172A]">
+                        {detail.customerDistrict}, {detail.customerState}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-blue-100 bg-blue-50/50 px-3.5 py-2.5 sm:col-span-2">
+                      <p className="text-[11px] font-medium text-slate-500">
+                        Mother&apos;s Name
+                      </p>
+                      <p className="mt-0.5 font-semibold text-[#0F172A]">
+                        {mothersNameField?.value || '—'}
+                      </p>
+                    </div>
+                    {otherFormDetails.map((field) => (
+                      <div
+                        key={field.label}
+                        className="rounded-xl border border-blue-100 bg-blue-50/35 px-3.5 py-2.5"
+                      >
+                        <p className="text-[11px] font-medium text-slate-500">{field.label}</p>
+                        <p className="mt-0.5 font-semibold text-[#0F172A] break-all">
+                          {field.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                {/* Internal Operation Notes */}
+                <section className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Internal Operation Notes
+                  </h4>
+                  <p className="rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-700">
+                    {detail.adminInternalNote || 'No internal notes recorded for this order yet.'}
+                  </p>
+                </section>
+
+                {/* Uploaded Documents */}
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Uploaded Documents
+                      </h4>
+                      <span className="font-mono text-[11px] text-slate-500">
+                        ({docs.length > 0 ? docs.length : detail.linkedDocLabels.length})
+                      </span>
+                    </div>
+
+                    {docs.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={downloadingKey === `all:${detail.id}`}
+                        onClick={() =>
+                          void handleDownloadAllDocuments(
+                            docs,
+                            detail.id,
+                            detail.customerName
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 transition-colors cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {downloadingKey === `all:${detail.id}`
+                            ? 'Downloading...'
+                            : 'Download All'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  {docs.length > 0 ? (
+                    <div className="space-y-2">
+                      {docs.map((doc) => {
+                        const docSource = getDocumentSourceUrl(doc);
+                        const isImg = isImageDocument(doc);
+                        const isBusy =
+                          downloadingKey === `${detail.id}:${doc.id}` ||
+                          downloadingKey === `all:${detail.id}`;
+
+                        return (
+                          <div
+                            key={doc.id}
+                            className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              {isImg && docSource ? (
+                                <img
+                                  src={docSource}
+                                  alt={doc.fileName}
+                                  className="h-10 w-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                                />
+                              ) : (
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#2563EB]">
+                                  <FileText className="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <p className="font-mono text-xs font-semibold text-[#0F172A] truncate">
+                                  {doc.fileName}
+                                </p>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  {doc.slotLabel.replace(/^Upload\s+/i, '')} · {doc.sizeLabel}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {docSource &&
+                                (isImg ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewDocContext({
+                                        doc,
+                                        orderId: detail.id,
+                                        customerName: detail.customerName,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-[#1662D4] hover:bg-blue-100 transition-colors cursor-pointer"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>View</span>
+                                  </button>
+                                ) : (
+                                  <a
+                                    href={docSource}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-[#1662D4] hover:bg-blue-100 transition-colors"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>View</span>
+                                  </a>
+                                ))}
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void downloadSingleDocument(
+                                    doc,
+                                    detail.id,
+                                    detail.customerName
+                                  )
+                                }
+                                aria-label={`Download ${doc.fileName}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-[#0F172A] hover:border-blue-300 hover:bg-blue-50 hover:text-[#1662D4] disabled:opacity-60 transition-colors cursor-pointer"
+                              >
+                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{isBusy ? '...' : 'Download'}</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : detail.linkedDocLabels.length > 0 ? (
+                    <div className="space-y-2">
+                      {detail.linkedDocLabels.map((label) => (
+                        <div
+                          key={label}
+                          className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+                        >
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#2563EB]">
+                            <FileText className="h-4.5 w-4.5" aria-hidden="true" />
+                          </span>
+                          <span className="font-mono text-xs font-medium text-[#0F172A] truncate">
+                            {label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center text-xs text-slate-500">
+                      No uploaded documents attached to this order.
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              {/* Sticky Footer Actions */}
+              <div className="border-t border-slate-100 bg-slate-50/80 px-5 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-2.5">
+                <span className="text-[11px] font-medium text-slate-500">
+                  Moves order &amp; updates customer live
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUnassignedQueueAction(
+                        detail.parentOrderId,
+                        detail.id,
+                        'Processing',
+                        true
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#1662D4] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#124FAD] transition-colors cursor-pointer"
+                  >
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Processing</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUnassignedQueueAction(
+                        detail.parentOrderId,
+                        detail.id,
+                        'Completed',
+                        true
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Completed</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUnassignedQueueAction(
+                        detail.parentOrderId,
+                        detail.id,
+                        'Rejected / Unable to Process',
+                        true
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-600 hover:text-white hover:border-red-600 transition-colors cursor-pointer"
+                  >
+                    <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Reject</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Uploaded Document Image Preview Modal */}
       {previewDocContext && getDocumentSourceUrl(previewDocContext.doc) && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`Preview ${previewDocContext.doc.fileName}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs"
           onClick={() => setPreviewDocContext(null)}
         >
           <div

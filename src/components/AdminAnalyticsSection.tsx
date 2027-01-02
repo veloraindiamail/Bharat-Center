@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {ArrowUpRight, BarChart3, CheckCircle2, MapPin, TrendingUp} from 'lucide-react';
+import {ArrowDownRight, ArrowUpRight, BarChart3, CheckCircle2, MapPin, TrendingUp} from 'lucide-react';
 import type {CategorySlug} from '../data/mockCatalogue';
 import type {MockParentOrder} from '../data/mockPreviewData';
 import {ServiceCategoryIcon} from './ServiceCategoryIcon';
@@ -7,6 +7,7 @@ import {ServiceCategoryIcon} from './ServiceCategoryIcon';
 type AnalyticsRange = '7d' | '1m';
 
 interface TrendPoint {
+  key: string;
   label: string;
   fullLabel: string;
   orders: number;
@@ -23,9 +24,13 @@ interface ServiceMixItem {
 
 interface RangeAnalyticsDataset {
   totalRevenueInr: number;
-  revenueDelta: string;
+  revenueDelta: string | null;
+  revenueDeltaPositive: boolean;
   totalOrders: number;
-  ordersDelta: string;
+  totalServices: number;
+  ordersDelta: string | null;
+  ordersDeltaPositive: boolean;
+  paidOrderCount: number;
   avgOrderValueInr: number;
   completionRate: string;
   topState: string;
@@ -34,123 +39,65 @@ interface RangeAnalyticsDataset {
   serviceMix: ServiceMixItem[];
 }
 
-/**
- * Sample Milestone 1 Preview Analytics Datasets (7 Days & 1 Month).
- * Clearly labelled as sample preview data until live Firestore aggregation connects in Milestone 7.
- */
-const ANALYTICS_DATA: Record<AnalyticsRange, RangeAnalyticsDataset> = {
-  '7d': {
-    totalRevenueInr: 16840,
-    revenueDelta: '+18.4%',
-    totalOrders: 62,
-    ordersDelta: '+12.7%',
-    avgOrderValueInr: 272,
-    completionRate: '91.9%',
-    topState: 'Uttar Pradesh',
-    topStateShare: '24% of orders',
-    points: [
-      {label: 'Dec 4', fullLabel: 'Thu, 04 Dec', orders: 6, revenueInr: 1580},
-      {label: 'Dec 5', fullLabel: 'Fri, 05 Dec', orders: 8, revenueInr: 2140},
-      {label: 'Dec 6', fullLabel: 'Sat, 06 Dec', orders: 10, revenueInr: 2690},
-      {label: 'Dec 7', fullLabel: 'Sun, 07 Dec', orders: 7, revenueInr: 1920},
-      {label: 'Dec 8', fullLabel: 'Mon, 08 Dec', orders: 9, revenueInr: 2480},
-      {label: 'Dec 9', fullLabel: 'Tue, 09 Dec', orders: 10, revenueInr: 2810},
-      {label: 'Dec 10', fullLabel: 'Wed, 10 Dec', orders: 12, revenueInr: 3220},
-    ],
-    serviceMix: [
-      {
-        slug: 'pan-card',
-        name: 'PAN Card',
-        orders: 21,
-        revenueInr: 4590,
-        barGradient: 'from-[#2563EB] to-[#1D4ED8]',
-      },
-      {
-        slug: 'gst',
-        name: 'GST',
-        orders: 11,
-        revenueInr: 4280,
-        barGradient: 'from-violet-600 to-purple-600',
-      },
-      {
-        slug: 'passport',
-        name: 'Passport',
-        orders: 10,
-        revenueInr: 3340,
-        barGradient: 'from-[#4F46E5] to-[#1E3A8A]',
-      },
-      {
-        slug: 'pf-epfo',
-        name: 'PF / EPFO',
-        orders: 10,
-        revenueInr: 2790,
-        barGradient: 'from-[#F59E0B] to-[#D97706]',
-      },
-      {
-        slug: 'voter-id',
-        name: 'Voter ID',
-        orders: 10,
-        revenueInr: 1840,
-        barGradient: 'from-emerald-500 to-teal-600',
-      },
-    ],
-  },
-  '1m': {
-    totalRevenueInr: 68420,
-    revenueDelta: '+31.6%',
-    totalOrders: 246,
-    ordersDelta: '+26.2%',
-    avgOrderValueInr: 278,
-    completionRate: '94.3%',
-    topState: 'Uttar Pradesh',
-    topStateShare: '22% of orders',
-    points: [
-      {label: 'Nov 11–15', fullLabel: '11–15 Nov', orders: 31, revenueInr: 8420},
-      {label: 'Nov 16–20', fullLabel: '16–20 Nov', orders: 36, revenueInr: 9850},
-      {label: 'Nov 21–25', fullLabel: '21–25 Nov', orders: 41, revenueInr: 11340},
-      {label: 'Nov 26–30', fullLabel: '26–30 Nov', orders: 38, revenueInr: 10680},
-      {label: 'Dec 1–5', fullLabel: '01–05 Dec', orders: 47, revenueInr: 13210},
-      {label: 'Dec 6–10', fullLabel: '06–10 Dec', orders: 53, revenueInr: 14920},
-    ],
-    serviceMix: [
-      {
-        slug: 'pan-card',
-        name: 'PAN Card',
-        orders: 82,
-        revenueInr: 18460,
-        barGradient: 'from-[#2563EB] to-[#1D4ED8]',
-      },
-      {
-        slug: 'gst',
-        name: 'GST',
-        orders: 43,
-        revenueInr: 17120,
-        barGradient: 'from-violet-600 to-purple-600',
-      },
-      {
-        slug: 'passport',
-        name: 'Passport',
-        orders: 41,
-        revenueInr: 13940,
-        barGradient: 'from-[#4F46E5] to-[#1E3A8A]',
-      },
-      {
-        slug: 'pf-epfo',
-        name: 'PF / EPFO',
-        orders: 42,
-        revenueInr: 11680,
-        barGradient: 'from-[#F59E0B] to-[#D97706]',
-      },
-      {
-        slug: 'voter-id',
-        name: 'Voter ID',
-        orders: 38,
-        revenueInr: 7220,
-        barGradient: 'from-emerald-500 to-teal-600',
-      },
-    ],
-  },
+const SERVICE_META: Record<CategorySlug, {name: string; barGradient: string}> = {
+  'pan-card': {name: 'PAN Card', barGradient: 'from-[#2563EB] to-[#1D4ED8]'},
+  'voter-id': {name: 'Voter ID', barGradient: 'from-emerald-500 to-teal-600'},
+  passport: {name: 'Passport', barGradient: 'from-[#4F46E5] to-[#1E3A8A]'},
+  'pf-epfo': {name: 'PF / EPFO', barGradient: 'from-[#F59E0B] to-[#D97706]'},
+  gst: {name: 'GST', barGradient: 'from-violet-600 to-purple-600'},
 };
+
+function isValidCategorySlug(slug: string): slug is CategorySlug {
+  return slug in SERVICE_META;
+}
+
+function isPaidOrder(order: MockParentOrder): boolean {
+  return order.paymentStatus === 'Paid' || order.paymentStatus === 'Verified Paid';
+}
+
+function getOrderTimestampMs(order: MockParentOrder): number | null {
+  if (typeof order.createdAtMs === 'number' && Number.isFinite(order.createdAtMs) && order.createdAtMs > 0) {
+    return order.createdAtMs;
+  }
+  if (order.createdAt) {
+    const parsed = Date.parse(order.createdAt);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return null;
+}
+
+function startOfLocalDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function toLocalDayKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatShortDate(date: Date): string {
+  const month = date.toLocaleString('en-US', {month: 'short'});
+  return `${month} ${date.getDate()}`;
+}
+
+function formatFullDate(date: Date): string {
+  const weekday = date.toLocaleString('en-US', {weekday: 'short'});
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = date.toLocaleString('en-US', {month: 'short'});
+  return `${weekday}, ${day} ${month}`;
+}
+
+function computeDelta(current: number, previous: number): {text: string; positive: boolean} | null {
+  if (previous <= 0) return null;
+  const pct = ((current - previous) / previous) * 100;
+  const rounded = Math.round(pct * 10) / 10;
+  return {
+    text: `${rounded >= 0 ? '+' : ''}${rounded}%`,
+    positive: rounded >= 0,
+  };
+}
 
 function buildSmoothPath(coords: Array<{x: number; y: number}>): string {
   if (coords.length === 0) return '';
@@ -174,55 +121,199 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const data = useMemo<RangeAnalyticsDataset>(() => {
-    const base = ANALYTICS_DATA[range];
-    // Fold newly created live orders (beyond baseline ORD-1001 & ORD-1002) into live analytics
-    const newOrders = orders.filter((o) => o.id !== 'ORD-1001' && o.id !== 'ORD-1002');
-    if (newOrders.length === 0) return base;
+    const todayStart = startOfLocalDay(new Date());
+    const todayMs = todayStart.getTime();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const windowDays = range === '7d' ? 7 : 30;
+    const rangeStartMs = todayMs - (windowDays - 1) * dayMs;
+    const rangeEndMs = todayMs + dayMs; // exclusive
+    const prevStartMs = rangeStartMs - windowDays * dayMs;
 
-    const addedRevenue = newOrders.reduce((sum, o) => sum + o.totalSnapshotInr, 0);
-    const addedChildren = newOrders.flatMap((o) => o.children);
-    const addedOrderCount = addedChildren.length;
+    const ordersInRange: MockParentOrder[] = [];
+    const prevOrdersInRange: MockParentOrder[] = [];
 
-    const points = base.points.map((pt, idx) =>
-      idx === base.points.length - 1
-        ? {
-            ...pt,
-            label: range === '7d' ? 'Today' : pt.label,
-            fullLabel: range === '7d' ? 'Today (Live)' : `${pt.fullLabel} + Live`,
-            orders: pt.orders + addedOrderCount,
-            revenueInr: pt.revenueInr + addedRevenue,
-          }
-        : pt
+    for (const order of orders) {
+      const ts = getOrderTimestampMs(order);
+      if (ts === null) continue;
+      if (ts >= rangeStartMs && ts < rangeEndMs) {
+        ordersInRange.push(order);
+      } else if (ts >= prevStartMs && ts < rangeStartMs) {
+        prevOrdersInRange.push(order);
+      }
+    }
+
+    const paidOrdersInRange = ordersInRange.filter(isPaidOrder);
+    const prevPaidOrdersInRange = prevOrdersInRange.filter(isPaidOrder);
+
+    const totalRevenueInr = paidOrdersInRange.reduce(
+      (sum, o) => sum + (Number(o.totalSnapshotInr) || 0),
+      0
+    );
+    const prevRevenueInr = prevPaidOrdersInRange.reduce(
+      (sum, o) => sum + (Number(o.totalSnapshotInr) || 0),
+      0
     );
 
-    const serviceMix = base.serviceMix
-      .map((item) => {
-        const matching = addedChildren.filter((c) => c.categorySlug === item.slug);
-        if (matching.length === 0) return item;
-        const extraRev = matching.reduce((sum, c) => sum + c.feeSnapshotInr, 0);
-        return {
-          ...item,
-          orders: item.orders + matching.length,
-          revenueInr: item.revenueInr + extraRev,
-        };
-      })
-      .sort((a, b) => b.revenueInr - a.revenueInr);
+    const totalOrders = ordersInRange.length;
+    const prevTotalOrders = prevOrdersInRange.length;
 
-    const nextTotalRevenue = base.totalRevenueInr + addedRevenue;
-    const nextTotalOrders = base.totalOrders + addedOrderCount;
-    const avgOrderValueInr = Math.round(nextTotalRevenue / Math.max(1, nextTotalOrders));
+    const allChildrenInRange = ordersInRange.flatMap((o) => o.children);
+    const totalServices = allChildrenInRange.length;
+    const completedChildrenCount = allChildrenInRange.filter((c) => c.status === 'Completed').length;
+
+    const avgOrderValueInr =
+      paidOrdersInRange.length > 0 ? Math.round(totalRevenueInr / paidOrdersInRange.length) : 0;
+
+    const completionRatePct =
+      totalServices > 0 ? Math.round((completedChildrenCount / totalServices) * 1000) / 10 : 0;
+    const completionRate =
+      totalServices === 0
+        ? '0%'
+        : Number.isInteger(completionRatePct)
+          ? `${completionRatePct}%`
+          : `${completionRatePct.toFixed(1)}%`;
+
+    // Real Top State from actual order locations
+    const stateCounts = new Map<string, number>();
+    for (const order of ordersInRange) {
+      const st = order.customerState?.trim();
+      if (!st) continue;
+      stateCounts.set(st, (stateCounts.get(st) ?? 0) + 1);
+    }
+
+    let topState = '—';
+    let topStateShare = 'No orders yet';
+    if (stateCounts.size > 0 && totalOrders > 0) {
+      let bestState = '';
+      let bestCount = 0;
+      for (const [st, count] of stateCounts.entries()) {
+        if (count > bestCount) {
+          bestState = st;
+          bestCount = count;
+        }
+      }
+      topState = bestState;
+      const pct = Math.round((bestCount / totalOrders) * 100);
+      topStateShare = `${pct}% of orders`;
+    }
+
+    // Build real date-grouped trend buckets
+    let points: TrendPoint[] = [];
+    if (range === '7d') {
+      const bucketsByKey = new Map<string, TrendPoint>();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(todayMs - i * dayMs);
+        const key = toLocalDayKey(d);
+        const isToday = i === 0;
+        const pt: TrendPoint = {
+          key,
+          label: isToday ? 'Today' : formatShortDate(d),
+          fullLabel: isToday ? 'Today (Live)' : formatFullDate(d),
+          orders: 0,
+          revenueInr: 0,
+        };
+        bucketsByKey.set(key, pt);
+        points.push(pt);
+      }
+
+      for (const order of ordersInRange) {
+        const ts = getOrderTimestampMs(order);
+        if (ts === null) continue;
+        const key = toLocalDayKey(new Date(ts));
+        const bucket = bucketsByKey.get(key);
+        if (!bucket) continue;
+        bucket.orders += 1;
+        if (isPaidOrder(order)) {
+          bucket.revenueInr += Number(order.totalSnapshotInr) || 0;
+        }
+      }
+    } else {
+      // 1 Month: 6 buckets of 5 days each ending today
+      const bucketRanges: Array<{startMs: number; endMs: number; pt: TrendPoint}> = [];
+      for (let b = 0; b < 6; b++) {
+        const startOffsetDays = (5 - b) * 5 + 4;
+        const endOffsetDays = (5 - b) * 5;
+        const bStartDate = new Date(todayMs - startOffsetDays * dayMs);
+        const bEndDate = new Date(todayMs - endOffsetDays * dayMs);
+        const isLast = b === 5;
+        const startLabel = formatShortDate(bStartDate);
+        const endLabel = formatShortDate(bEndDate);
+        const pt: TrendPoint = {
+          key: `b-${b}`,
+          label: isLast ? `${bStartDate.getDate()}–Today` : `${bStartDate.getDate()}–${bEndDate.getDate()} ${bEndDate.toLocaleString('en-US', {month: 'short'})}`,
+          fullLabel: isLast ? `${startLabel} – Today (Live)` : `${startLabel} – ${endLabel}`,
+          orders: 0,
+          revenueInr: 0,
+        };
+        bucketRanges.push({
+          startMs: bStartDate.getTime(),
+          endMs: bEndDate.getTime() + dayMs,
+          pt,
+        });
+        points.push(pt);
+      }
+
+      for (const order of ordersInRange) {
+        const ts = getOrderTimestampMs(order);
+        if (ts === null) continue;
+        const found = bucketRanges.find((r) => ts >= r.startMs && ts < r.endMs);
+        if (!found) continue;
+        found.pt.orders += 1;
+        if (isPaidOrder(order)) {
+          found.pt.revenueInr += Number(order.totalSnapshotInr) || 0;
+        }
+      }
+    }
+
+    // Real Service Performance & Revenue Mix strictly from actual child orders
+    const mixMap = new Map<CategorySlug, {orders: number; revenueInr: number}>();
+    for (const order of ordersInRange) {
+      const paid = isPaidOrder(order);
+      for (const child of order.children) {
+        const slug: CategorySlug = isValidCategorySlug(child.categorySlug)
+          ? child.categorySlug
+          : 'pan-card';
+        const prev = mixMap.get(slug) ?? {orders: 0, revenueInr: 0};
+        prev.orders += 1;
+        if (paid) {
+          prev.revenueInr += Number(child.feeSnapshotInr) || 0;
+        }
+        mixMap.set(slug, prev);
+      }
+    }
+
+    const serviceMix: ServiceMixItem[] = Array.from(mixMap.entries())
+      .map(([slug, stats]) => ({
+        slug,
+        name: SERVICE_META[slug].name,
+        orders: stats.orders,
+        revenueInr: stats.revenueInr,
+        barGradient: SERVICE_META[slug].barGradient,
+      }))
+      .sort((a, b) => b.revenueInr - a.revenueInr || b.orders - a.orders);
+
+    const revDelta = computeDelta(totalRevenueInr, prevRevenueInr);
+    const ordDelta = computeDelta(totalOrders, prevTotalOrders);
 
     return {
-      ...base,
-      totalRevenueInr: nextTotalRevenue,
-      totalOrders: nextTotalOrders,
+      totalRevenueInr,
+      revenueDelta: revDelta?.text ?? null,
+      revenueDeltaPositive: revDelta?.positive ?? true,
+      totalOrders,
+      totalServices,
+      ordersDelta: ordDelta?.text ?? null,
+      ordersDeltaPositive: ordDelta?.positive ?? true,
+      paidOrderCount: paidOrdersInRange.length,
       avgOrderValueInr,
+      completionRate,
+      topState,
+      topStateShare,
       points,
       serviceMix,
     };
   }, [range, orders]);
 
-  // Chart geometry inside responsive SVG viewBox
+  // Chart geometry inside responsive SVG viewBox (safe when all values are 0)
   const chartGeom = useMemo(() => {
     const width = 520;
     const height = 220;
@@ -233,14 +324,16 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
     const innerW = width - padLeft - padRight;
     const innerH = height - padTop - padBottom;
 
-    const maxRevenue = Math.max(...data.points.map((p) => p.revenueInr)) * 1.15;
-    const maxOrders = Math.max(...data.points.map((p) => p.orders)) * 1.25;
+    const rawMaxRev = Math.max(0, ...data.points.map((p) => p.revenueInr));
+    const rawMaxOrders = Math.max(0, ...data.points.map((p) => p.orders));
+    const maxRevenue = rawMaxRev > 0 ? rawMaxRev * 1.15 : 100;
+    const maxOrders = rawMaxOrders > 0 ? rawMaxOrders * 1.25 : 1;
     const stepX = innerW / Math.max(data.points.length, 1);
 
     const coords = data.points.map((pt, i) => {
       const x = padLeft + stepX * i + stepX / 2;
       const yRev = padTop + innerH - (pt.revenueInr / maxRevenue) * innerH;
-      const barH = (pt.orders / maxOrders) * (innerH * 0.65);
+      const barH = pt.orders > 0 ? (pt.orders / maxOrders) * (innerH * 0.65) : 0;
       const yBar = padTop + innerH - barH;
       return {x, y: yRev, barH, yBar, pt};
     });
@@ -252,15 +345,23 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
         ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${baselineY} L ${coords[0].x.toFixed(1)} ${baselineY} Z`
         : '';
 
-    const yTicks = [0, 0.5, 1].map((ratio) => ({
-      y: padTop + innerH - ratio * innerH,
-      value: Math.round((maxRevenue * ratio) / 100) * 100,
-    }));
+    const yTicks =
+      rawMaxRev === 0
+        ? [
+            {y: padTop + innerH, value: 0},
+            {y: padTop + innerH * 0.5, value: 50},
+            {y: padTop, value: 100},
+          ]
+        : [0, 0.5, 1].map((ratio) => ({
+            y: padTop + innerH - ratio * innerH,
+            value: Math.round(maxRevenue * ratio),
+          }));
 
     return {width, height, padLeft, padTop, innerH, baselineY, stepX, coords, linePath, areaPath, yTicks};
   }, [data.points]);
 
-  const activeIndex = hoveredIdx !== null && hoveredIdx < data.points.length ? hoveredIdx : data.points.length - 1;
+  const activeIndex =
+    hoveredIdx !== null && hoveredIdx < data.points.length ? hoveredIdx : data.points.length - 1;
   const activePoint = data.points[activeIndex];
 
   const handleRangeChange = (next: AnalyticsRange) => {
@@ -278,10 +379,10 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB]">
                 <TrendingUp className="h-4 w-4" aria-hidden="true" />
               </span>
-              <h2 className="text-base font-bold text-[#0F172A]">Business & Revenue Growth</h2>
+              <h2 className="text-base font-bold text-[#0F172A]">Business &amp; Revenue Growth</h2>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Order volume & assistance revenue (₹) trends
+              Live order volume &amp; assistance revenue (₹) trends
             </p>
           </div>
 
@@ -295,7 +396,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
               type="button"
               onClick={() => handleRangeChange('7d')}
               aria-pressed={range === '7d'}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 range === '7d'
                   ? 'bg-[#0F172A] text-white shadow-xs'
                   : 'text-slate-600 hover:text-[#0F172A]'
@@ -307,7 +408,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
               type="button"
               onClick={() => handleRangeChange('1m')}
               aria-pressed={range === '1m'}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 range === '1m'
                   ? 'bg-[#0F172A] text-white shadow-xs'
                   : 'text-slate-600 hover:text-[#0F172A]'
@@ -328,10 +429,22 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
               <span className="font-mono text-xl font-bold text-[#0F172A] tabular-nums">
                 ₹{data.totalRevenueInr.toLocaleString('en-IN')}
               </span>
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">
-                <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                {data.revenueDelta}
-              </span>
+              {data.revenueDelta && (
+                <span
+                  className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                    data.revenueDeltaPositive
+                      ? 'bg-emerald-100/80 text-emerald-700'
+                      : 'bg-red-100/80 text-red-700'
+                  }`}
+                >
+                  {data.revenueDeltaPositive ? (
+                    <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <ArrowDownRight className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  {data.revenueDelta}
+                </span>
+              )}
             </div>
           </div>
           <div className="border-l border-slate-200 pl-3.5">
@@ -340,35 +453,51 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
               <span className="font-mono text-xl font-bold text-[#2563EB] tabular-nums">
                 {data.totalOrders}
               </span>
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-100/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1D4ED8]">
-                <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                {data.ordersDelta}
-              </span>
+              {data.ordersDelta && (
+                <span
+                  className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                    data.ordersDeltaPositive
+                      ? 'bg-blue-100/80 text-[#1D4ED8]'
+                      : 'bg-red-100/80 text-red-700'
+                  }`}
+                >
+                  {data.ordersDeltaPositive ? (
+                    <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <ArrowDownRight className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  {data.ordersDelta}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Interactive Point Readout & Legend */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 rounded-lg bg-blue-50/70 border border-blue-100 px-2.5 py-1 text-[#0F172A]">
-            <span className="font-semibold text-[#2563EB]">{activePoint.fullLabel}:</span>
-            <span className="font-mono font-bold tabular-nums">
-              ₹{activePoint.revenueInr.toLocaleString('en-IN')}
-            </span>
-            <span className="text-slate-400">·</span>
-            <span className="font-mono text-slate-700 tabular-nums">{activePoint.orders} orders</span>
+        {activePoint && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 rounded-lg bg-blue-50/70 border border-blue-100 px-2.5 py-1 text-[#0F172A]">
+              <span className="font-semibold text-[#2563EB]">{activePoint.fullLabel}:</span>
+              <span className="font-mono font-bold tabular-nums">
+                ₹{activePoint.revenueInr.toLocaleString('en-IN')}
+              </span>
+              <span className="text-slate-400">·</span>
+              <span className="font-mono text-slate-700 tabular-nums">
+                {activePoint.orders} {activePoint.orders === 1 ? 'order' : 'orders'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-slate-500">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#2563EB]" />
+                Revenue (₹)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-xs bg-blue-200" />
+                Orders
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-slate-500">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#2563EB]" />
-              Revenue (₹)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-xs bg-blue-200" />
-              Orders
-            </span>
-          </div>
-        </div>
+        )}
 
         {/* Responsive Interactive Area + Bar SVG Chart */}
         <div className="w-full overflow-hidden">
@@ -422,7 +551,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
               const isSelected = idx === activeIndex;
               return (
                 <rect
-                  key={`bar-${item.pt.label}`}
+                  key={`bar-${item.pt.key}`}
                   x={item.x - barWidth / 2}
                   y={item.yBar}
                   width={barWidth}
@@ -450,7 +579,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
               const isSelected = idx === activeIndex;
               return (
                 <g
-                  key={item.pt.label}
+                  key={item.pt.key}
                   className="cursor-pointer"
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onFocus={() => setHoveredIdx(idx)}
@@ -521,10 +650,10 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-[#D97706]">
                 <BarChart3 className="h-4 w-4" aria-hidden="true" />
               </span>
-              <h2 className="text-base font-bold text-[#0F172A]">Service Performance & Revenue Mix</h2>
+              <h2 className="text-base font-bold text-[#0F172A]">Service Performance &amp; Revenue Mix</h2>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Share of orders & revenue by service ({range === '7d' ? '7 Days' : '1 Month'})
+              Live share of orders &amp; revenue by service ({range === '7d' ? '7 Days' : '1 Month'})
             </p>
           </div>
         </div>
@@ -534,9 +663,11 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
             <p className="text-[11px] font-medium text-slate-500 truncate">Avg. Order Value</p>
             <p className="mt-1 font-mono text-base sm:text-lg font-bold text-[#0F172A] tabular-nums">
-              ₹{data.avgOrderValueInr}
+              ₹{data.avgOrderValueInr.toLocaleString('en-IN')}
             </p>
-            <p className="mt-0.5 text-[10px] text-slate-500 truncate">Per parent checkout</p>
+            <p className="mt-0.5 text-[10px] text-slate-500 truncate">
+              {data.paidOrderCount === 1 ? '1 paid order' : `${data.paidOrderCount} paid orders`}
+            </p>
           </div>
 
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
@@ -547,7 +678,7 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
             <p className="mt-1 font-mono text-base sm:text-lg font-bold text-emerald-700 tabular-nums">
               {data.completionRate}
             </p>
-            <p className="mt-0.5 text-[10px] text-slate-500 truncate">Team-side SLA</p>
+            <p className="mt-0.5 text-[10px] text-slate-500 truncate">Completed / Total</p>
           </div>
 
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
@@ -564,51 +695,69 @@ export const AdminAnalyticsSection: React.FC<AdminAnalyticsSectionProps> = ({ord
           </div>
         </div>
 
-        {/* Service Revenue & Order Share Progress Bars */}
-        <div className="space-y-3.5">
-          {data.serviceMix.map((item) => {
-            const revenuePct = Math.round((item.revenueInr / data.totalRevenueInr) * 100);
-            const orderPct = Math.round((item.orders / data.totalOrders) * 100);
-            return (
-              <div key={item.slug} className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <ServiceCategoryIcon slug={item.slug} size="sm" />
-                    <div className="min-w-0">
-                      <p className="text-xs sm:text-[13px] font-bold text-[#0F172A] truncate">
-                        {item.name}
+        {/* Service Revenue & Order Share Progress Bars (Real Data Only) */}
+        {data.serviceMix.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-6 py-10 text-center">
+            <BarChart3 className="h-7 w-7 text-slate-300" aria-hidden="true" />
+            <p className="mt-2.5 text-sm font-semibold text-[#0F172A]">
+              No orders in this period yet
+            </p>
+            <p className="mt-1 text-xs text-slate-500 max-w-xs">
+              Live per-service order counts and revenue share bars will appear here automatically as orders arrive.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3.5">
+            {data.serviceMix.map((item) => {
+              const revenuePct =
+                data.totalRevenueInr > 0
+                  ? Math.round((item.revenueInr / data.totalRevenueInr) * 100)
+                  : 0;
+              const orderPct =
+                data.totalServices > 0
+                  ? Math.round((item.orders / data.totalServices) * 100)
+                  : 0;
+              return (
+                <div key={item.slug} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <ServiceCategoryIcon slug={item.slug} size="sm" />
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-[13px] font-bold text-[#0F172A] truncate">
+                          {item.name}
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+                          {item.orders} {item.orders === 1 ? 'order' : 'orders'} ({orderPct}%)
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-mono text-xs sm:text-[13px] font-bold text-[#0F172A] tabular-nums">
+                        ₹{item.revenueInr.toLocaleString('en-IN')}
                       </p>
-                      <p className="font-mono text-[11px] text-slate-500 tabular-nums">
-                        {item.orders} orders ({orderPct}%)
+                      <p className="font-mono text-[10px] font-semibold text-[#2563EB] tabular-nums">
+                        {revenuePct}% rev. share
                       </p>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <p className="font-mono text-xs sm:text-[13px] font-bold text-[#0F172A] tabular-nums">
-                      ₹{item.revenueInr.toLocaleString('en-IN')}
-                    </p>
-                    <p className="font-mono text-[10px] font-semibold text-[#2563EB] tabular-nums">
-                      {revenuePct}% rev. share
-                    </p>
+                  <div
+                    className="h-2 w-full overflow-hidden rounded-full bg-slate-100"
+                    role="progressbar"
+                    aria-valuenow={revenuePct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${item.name} revenue share ${revenuePct}%`}
+                  >
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r ${item.barGradient} transition-all duration-500`}
+                      style={{width: `${revenuePct}%`}}
+                    />
                   </div>
                 </div>
-                <div
-                  className="h-2 w-full overflow-hidden rounded-full bg-slate-100"
-                  role="progressbar"
-                  aria-valuenow={revenuePct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`${item.name} revenue share ${revenuePct}%`}
-                >
-                  <div
-                    className={`h-full rounded-full bg-gradient-to-r ${item.barGradient} transition-all duration-500`}
-                    style={{width: `${revenuePct}%`}}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );
