@@ -198,7 +198,7 @@ export const CustomerDashboardHome: React.FC = () => {
   );
 };
 
-type OrderFilterTab = 'all' | 'active' | 'completed';
+type OrderFilterTab = 'all' | 'active' | 'completed' | 'rejected';
 
 function isOrderCompleted(parent: MockParentOrder): boolean {
   return (
@@ -207,7 +207,7 @@ function isOrderCompleted(parent: MockParentOrder): boolean {
   );
 }
 
-function isOrderCancelled(parent: MockParentOrder): boolean {
+function isOrderRejected(parent: MockParentOrder): boolean {
   return (
     parent.children.length > 0 &&
     parent.children.every((child) =>
@@ -219,7 +219,8 @@ function isOrderCancelled(parent: MockParentOrder): boolean {
 function matchesParentOrderTab(parent: MockParentOrder, tab: OrderFilterTab): boolean {
   if (tab === 'all') return true;
   if (tab === 'completed') return isOrderCompleted(parent);
-  return !isOrderCompleted(parent) && !isOrderCancelled(parent);
+  if (tab === 'rejected') return isOrderRejected(parent);
+  return !isOrderCompleted(parent) && !isOrderRejected(parent);
 }
 
 const PaymentStatusBadge: React.FC<{
@@ -535,9 +536,28 @@ const ORDER_UI_LABELS: Record<string, OrderUiLabels> = {
   },
 };
 
+const REJECTED_TAB_LABELS: Record<string, string> = {
+  en: 'Rejected',
+  hi: 'अस्वीकृत',
+  mr: 'नाकारलेले',
+  bn: 'প্রত্যাখ্যাত',
+  ta: 'நிராகரிக்கப்பட்டது',
+  te: 'తిరస్కరించబడినవి',
+  gu: 'નકારેલ',
+  kn: 'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ',
+  ml: 'നിരസിച്ചത്',
+  pa: 'ਰੱਦ ਕੀਤੇ',
+  or: 'ପ୍ରତ୍ୟାଖ୍ୟାତ',
+  as: 'প্ৰত্যাখ্যান',
+  ur: 'مسترد',
+  mai: 'अस्वीकृत',
+  kok: 'नकारिल्ले',
+};
+
 export const OrdersListPage: React.FC = () => {
   const {locale, t, pick} = useLocalization();
   const labels = ORDER_UI_LABELS[locale] ?? ORDER_UI_LABELS.en;
+  const rejectedLabel = REJECTED_TAB_LABELS[locale] ?? REJECTED_TAB_LABELS.en;
   const {
     authUser,
     authInitialized,
@@ -565,6 +585,7 @@ export const OrdersListPage: React.FC = () => {
       all: orders.length,
       active: orders.filter((parent) => matchesParentOrderTab(parent, 'active')).length,
       completed: orders.filter((parent) => matchesParentOrderTab(parent, 'completed')).length,
+      rejected: orders.filter((parent) => matchesParentOrderTab(parent, 'rejected')).length,
     }),
     [orders]
   );
@@ -574,8 +595,9 @@ export const OrdersListPage: React.FC = () => {
       {id: 'all', label: labels.all, count: counts.all},
       {id: 'active', label: labels.active, count: counts.active},
       {id: 'completed', label: labels.completed, count: counts.completed},
+      {id: 'rejected', label: rejectedLabel, count: counts.rejected},
     ],
-    [counts, labels]
+    [counts, labels, rejectedLabel]
   );
 
   const filteredParents = useMemo(
@@ -592,37 +614,39 @@ export const OrdersListPage: React.FC = () => {
         </h1>
 
         {authUser && orders.length > 0 && (
-          <div
-            role="tablist"
-            aria-label="Filter orders"
-            className="inline-flex w-full sm:w-auto items-center rounded-xl bg-[#EAF0F7] p-1"
-          >
-            {filterTabs.map((item) => {
-              const isActive = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setTab(item.id)}
-                  className={`flex-1 sm:flex-none inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs sm:text-[13px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                    isActive
-                      ? 'bg-white text-[#0D2554] shadow-xs'
-                      : 'text-[#475569] hover:text-[#0D2554]'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      isActive ? 'text-[#1662D4]' : 'text-[#64748B]'
+          <div className="w-full sm:w-auto overflow-x-auto no-scrollbar rounded-xl bg-[#EAF0F7] p-1">
+            <div
+              role="tablist"
+              aria-label="Filter orders"
+              className="inline-flex min-w-full sm:min-w-0 items-center gap-0.5"
+            >
+              {filterTabs.map((item) => {
+                const isActive = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setTab(item.id)}
+                    className={`flex-1 sm:flex-none shrink-0 inline-flex min-h-[38px] items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2.5 sm:px-3.5 text-xs sm:text-[13px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                      isActive
+                        ? 'bg-white text-[#0D2554] shadow-xs'
+                        : 'text-[#475569] hover:text-[#0D2554]'
                     }`}
                   >
-                    {item.count}
-                  </span>
-                </button>
-              );
-            })}
+                    <span>{item.label}</span>
+                    <span
+                      className={`font-mono text-[11px] tabular-nums ${
+                        isActive ? 'text-[#1662D4]' : 'text-[#64748B]'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </header>
