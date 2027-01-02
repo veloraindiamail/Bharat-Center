@@ -29,18 +29,20 @@ import {downloadOrderReceiptPdf} from '../utils/generateOrderReceiptPdf';
 
 export const CustomerDashboardHome: React.FC = () => {
   const {t, pick} = useLocalization();
-  const {authUser, customerProfile, orders, basket, unreadCount} = usePreviewState();
+  const {authUser, authInitialized, customerProfile, orders, basket, unreadCount} = usePreviewState();
 
-  const subtitleText = authUser
-    ? [
-        customerProfile?.fullName || authUser.displayName || 'Bharat Center Customer',
-        customerProfile?.district && customerProfile?.state
-          ? `${customerProfile.district}, ${customerProfile.state}`
-          : customerProfile?.state || customerProfile?.district || '',
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : t.orders.guestDashSubtitle;
+  const subtitleText = !authInitialized
+    ? ''
+    : authUser
+      ? [
+          customerProfile?.fullName || authUser.displayName || 'Bharat Center Customer',
+          customerProfile?.district && customerProfile?.state
+            ? `${customerProfile.district}, ${customerProfile.state}`
+            : customerProfile?.state || customerProfile?.district || '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : t.orders.guestDashSubtitle;
 
   const allChildren = orders.flatMap((o) => o.children);
   const latestOrder = orders[0];
@@ -538,6 +540,7 @@ export const OrdersListPage: React.FC = () => {
   const labels = ORDER_UI_LABELS[locale] ?? ORDER_UI_LABELS.en;
   const {
     authUser,
+    authInitialized,
     orders,
     ordersLoading,
     refreshOrdersFromStorage,
@@ -626,7 +629,25 @@ export const OrdersListPage: React.FC = () => {
 
       {/* Orders Content */}
       <div className="space-y-2.5">
-        {!authUser ? (
+        {!authInitialized || isLoading || ordersLoading ? (
+          <div className="space-y-2.5">
+            {[1, 2, 3].map((card) => (
+              <div
+                key={card}
+                className="rounded-2xl border border-[#E2EAF4] bg-white px-4 py-4 animate-pulse flex items-center justify-between gap-4"
+              >
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div className="h-4 w-40 rounded bg-slate-200" />
+                  <div className="h-3.5 w-28 rounded bg-slate-100" />
+                </div>
+                <div className="space-y-2 shrink-0 flex flex-col items-end">
+                  <div className="h-4 w-12 rounded bg-slate-200" />
+                  <div className="h-5 w-20 rounded-full bg-slate-100" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : !authUser ? (
           <div className="rounded-2xl border border-[#E2EAF4] bg-white px-6 py-10 text-center space-y-4">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF5FF] text-[#1662D4]">
               <Package className="h-6 w-6" aria-hidden="true" />
@@ -648,24 +669,6 @@ export const OrdersListPage: React.FC = () => {
               <LogIn className="h-4 w-4" aria-hidden="true" />
               <span>{t.orders.signInCreateAccount}</span>
             </Link>
-          </div>
-        ) : isLoading || ordersLoading ? (
-          <div className="space-y-2.5">
-            {[1, 2, 3].map((card) => (
-              <div
-                key={card}
-                className="rounded-2xl border border-[#E2EAF4] bg-white px-4 py-4 animate-pulse flex items-center justify-between gap-4"
-              >
-                <div className="space-y-2 flex-1 min-w-0">
-                  <div className="h-4 w-40 rounded bg-slate-200" />
-                  <div className="h-3.5 w-28 rounded bg-slate-100" />
-                </div>
-                <div className="space-y-2 shrink-0 flex flex-col items-end">
-                  <div className="h-4 w-12 rounded bg-slate-200" />
-                  <div className="h-5 w-20 rounded-full bg-slate-100" />
-                </div>
-              </div>
-            ))}
           </div>
         ) : loadError ? (
           <div
@@ -825,7 +828,7 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
   const navigate = useNavigate();
   const {locale, t, pick} = useLocalization();
   const labels = ORDER_UI_LABELS[locale] ?? ORDER_UI_LABELS.en;
-  const {orders, ordersLoading} = usePreviewState();
+  const {authInitialized, orders, ordersLoading} = usePreviewState();
   const [downloadNotice, setDownloadNotice] = useState(false);
   const [receiptDownloaded, setReceiptDownloaded] = useState(false);
 
@@ -840,7 +843,7 @@ const OrderDetailView: React.FC<OrderDetailViewProps> = ({
   }, [parent, initialChildOrderId]);
 
   if (!parent || !activeChild) {
-    if (ordersLoading) {
+    if (!authInitialized || ordersLoading) {
       return (
         <div className="mx-auto max-w-3xl lg:max-w-4xl space-y-4">
           <div className="h-5 w-28 rounded bg-slate-200 animate-pulse" />
